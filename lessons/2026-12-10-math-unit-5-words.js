@@ -55,9 +55,10 @@ const rows = (w, h, color) => { const o = {all:{x:0,y:0,w,h,color,label:'all'}};
 registerLesson({
   id: '2026-12-10-math-unit-5-words',
   date: '2026-12-10',
+  test: '2026-12-22',   // the real test; the home card says to practise until then instead of showing the date it came home
   subject: 'Math',
   title: 'Unit 5 math words: practice test',
-  intro: 'The real test is Tuesday, December 22. Learn the words first, then try the practice test!',
+  intro: 'The real test is Tuesday, December 22. Practise a little every day until then: learn the words first, then try the practice test!',
   problems: [
 
   /* ---------- Learn: measuring words ---------- */

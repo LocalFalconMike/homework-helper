@@ -40,6 +40,7 @@ registerLesson({
   date: '2026-12-10', subject: 'Math', title: 'Lesson 7: Area of composite shapes',
   intro: 'One line shown above the problem list.',
   done: true,                     // optional: homework already handed in; home screen shows it as Finished on every device and lists it last
+  test: '2026-12-22',             // optional: a real test date; the home card says "Test on Tuesday, December 22" and "practise a little every day until then" instead of the date it came home
   problems: [{
     id: 'problem-1', tab: 'Problem 1', title: "Lee's new garden",
     choices: { A: '(2 × 9) + (2 × 6)', ... },          // optional: multiple-choice panel she crosses out / circles

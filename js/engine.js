@@ -39,7 +39,8 @@ function home() {
   const ls = [...LESSONS].sort((a, b) => (!!a.done - !!b.done) || b.date.localeCompare(a.date));
   app.innerHTML = ls.length ? '<div class="list">' + ls.map(l => {
     const n = l.problems.length, d = l.done ? n : doneCount(l);
-    return `<a class="card" href="#${esc(l.id)}"><p class="when">${esc(fmtDate(l.date))} · ${esc(l.subject || '')}</p><h3>${esc(l.title)}</h3><p class="meta">${l.done ? 'Finished ✅ (you can still practise)' : d === n ? 'All done! ✅' : `${d} of ${n} done`}</p><div class="bar"><i style="width:${Math.round(100 * d / n)}%"></i></div></a>`;
+    const when = l.test ? `Test on ${fmtDate(l.test)}` : fmtDate(l.date);
+    return `<a class="card" href="#${esc(l.id)}"><p class="when">${esc(when)} · ${esc(l.subject || '')}</p><h3>${esc(l.title)}</h3><p class="meta">${l.done ? 'Finished ✅ (you can still practise)' : d === n ? 'All done! ✅' : `${d} of ${n} done`}${l.test && !l.done ? ' · Practise a little every day until then! 📅' : ''}</p><div class="bar"><i style="width:${Math.round(100 * d / n)}%"></i></div></a>`;
   }).join('') + '</div>' : '<div class="card empty"><h2>No homework yet!</h2><p>Check back soon. 😊</p></div>';
 }
 
