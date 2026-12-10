@@ -53,13 +53,13 @@ registerLesson({
 | type | fields |
 |---|---|
 | `start` | `title`, `text`, `button` (optional) |
-| `choice` | `q`, `options` (array, or `'choices-left'` for the A–D letters not yet circled or crossed out), `answer` |
+| `choice` | `q`, `options` (array, or `'choices-left'`: buttons show each unused letter with its text, so matching works on a phone), `answer` |
 | `number` | `q`, `answer` (a number; she types it on a big keypad) |
 | `word` | `q`, `answer` (a string or an array of accepted strings; case-insensitive) |
 | `cut` | `q`, `cuts: ['v','h']`, `againQ` (asks her to cut the other way next) |
 | `end` | `title`, `text` |
 
-Optional on any answer step: `hint`, `hint2`, `count: {how:'col'|'row'|'piece'|'all', piece:'A'}`, `log` (a line added to "Your work"), `yes` (extra praise text), `mark: {C:'x'}` or `{A:'o'}` (cross out or circle a choice), `show` (what the figure shows: `{pieces:['A','B'], focus:'A', cut:'v', overlap:true}`).
+Optional on any answer step: `hint`, `hint2`, `count: {how:'col'|'row'|'piece'|'all', piece:'A'}`, `log` (a line added to "Your work"), `yes` (extra praise text), `mark: {C:'x'}` (cross out), `{A:'o'}` (circle) or `{C:'1. Area'}` (matched to a word, for match-it tests), `pic` (a small inline SVG shown under the question; see the Unit 5 lesson for helpers), `show` (what the figure shows: `{pieces:['A','B'], focus:'A', cut:'v', overlap:true}`).
 
 In text, `{A}` becomes a colour swatch plus the piece's label, and `{#A}` a swatch only.
 
@@ -73,7 +73,8 @@ figure: {
   viewBox: '-60 -40 440 290',       // leave ~60px left and ~40px top/bottom for labels
   area: ['A','B'],                  // pieces whose squares make up the shape
   pieces: { A: {x:0,y:0,w:5,h:6,color:'blue', label:'A'} },   // grid units; colors: blue orange green pink teal red yellow
-  pre: '<rect class="grey" .../>',  // optional SVG drawn under the grid (parts not counted)
+  dots: true,                       // optional: draw dots instead of squares (arrays)
+  pre: '<rect class="grey" .../>',  // optional SVG drawn under the grid (parts not counted; area can be [])
   outline: 'M0 0H320V64H160V192H0Z',// SVG path in px (grid units × unit)
   labels: '<text class="lb" x=".." y="..">10 m</text><text class="lt" ...>A</text>',  // .lb = measurement, .lt = big letter
   cuts: { v: { label, line, done, show, said, steps:[...] } }   // optional: lines she taps to split the shape; see problem 3 of lesson 7
@@ -81,3 +82,8 @@ figure: {
 ```
 
 For homework that isn't about shapes (spelling, reading, word problems), leave out `figure` and use `choice`, `number` and `word` steps; the layout switches to a single column. If a new kind of homework needs a new step type, add it to `js/engine.js` generically, document it here, and keep existing lessons working.
+
+## Lessons so far
+
+- `2026-12-10-math-lesson-7-area.js`: Lesson 7 homework, area of composite shapes (4 problems).
+- `2026-12-10-math-unit-5-words.js`: Unit 5 math words (area and perimeter). Two learn rounds, then the practice test: Part A matching (2 sets) and Part B (4 problems). Real test: Tuesday, December 22.
