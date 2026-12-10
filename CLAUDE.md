@@ -39,6 +39,7 @@ registerLesson({
   id: '2026-12-10-math-lesson-7',   // unique, never change once published
   date: '2026-12-10', subject: 'Math', title: 'Lesson 7: Area of composite shapes',
   intro: 'One line shown above the problem list.',
+  done: true,                     // optional: homework already handed in; home screen shows it as Finished on every device and lists it last
   problems: [{
     id: 'problem-1', tab: 'Problem 1', title: "Lee's new garden",
     choices: { A: '(2 × 9) + (2 × 6)', ... },          // optional: multiple-choice panel she crosses out / circles

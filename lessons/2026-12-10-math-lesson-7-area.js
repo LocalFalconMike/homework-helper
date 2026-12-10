@@ -2,6 +2,7 @@
 registerLesson({
   id: '2026-12-10-math-lesson-7',
   date: '2026-12-10',
+  done: true,   // she finished this homework on paper (2026-12-10); shown as done on every device
   subject: 'Math',
   title: 'Lesson 7: Area of composite shapes',
   intro: 'Break shapes into rectangles, find each area, then add them up!',
