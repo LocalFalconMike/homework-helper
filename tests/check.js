@@ -19,7 +19,7 @@ const server = http.createServer((req, res) => {
     await page.evaluate(() => localStorage.clear());
     await page.goto(`${base}#${l.id}/${pid}`); await page.reload(); await page.waitForSelector('#ctl button, #ctl input');
     let n = 0;
-    while (n++ < 200 && await page.evaluate(() => HW.step().type !== 'end')) await page.evaluate(() => HW.solve());
+    while (n++ < 200 && await page.evaluate(() => HW.step().type !== 'end')) await page.evaluate(() => HW.step().help ? HW.help() : HW.solve());
     const ok = await page.evaluate(() => HW.step().type === 'end');
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${l.id} / ${pid} (${n - 1} steps)`); if (!ok) fails++;
   }

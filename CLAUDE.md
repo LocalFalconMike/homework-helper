@@ -59,7 +59,22 @@ registerLesson({
 | `cut` | `q`, `cuts: ['v','h']`, `againQ` (asks her to cut the other way next) |
 | `end` | `title`, `text` |
 
-Optional on any answer step: `hint`, `hint2`, `count: {how:'col'|'row'|'piece'|'all', piece:'A'}`, `log` (a line added to "Your work"), `yes` (extra praise text), `mark: {C:'x'}` (cross out), `{A:'o'}` (circle) or `{C:'1. Area'}` (matched to a word, for match-it tests), `pic` (a small inline SVG shown under the question; see the Unit 5 lesson for helpers), `show` (what the figure shows: `{pieces:['A','B'], focus:'A', cut:'v', overlap:true}`).
+Optional on any answer step: `hint`, `hint2`, `count: {how:'col'|'row'|'piece'|'all', piece:'A'}`, `log` (a line added to "Your work"), `yes` (extra praise text), `mark: {C:'x'}` (cross out), `{A:'o'}` (circle) or `{C:'1. Area'}` (matched to a word, for match-it tests), `pic` (a small inline SVG shown under the question; see the Unit 5 lesson for helpers), `show` (what the figure shows: `{pieces:['A','B'], focus:'A', cut:'v', overlap:true, labels:'<text ...>'}`; `labels` replaces the figure's labels for this step, so a side can change from `? feet` to `5 feet` as she finds it), `text` (a line under the question).
+
+### Break it down (`help`)
+
+**Never assume she knows a times-table fact or can add three or four numbers in her head.** Any step that needs one carries `help`: an array of smaller steps that build the answer from the picture (one row at a time, one side at a time, doubles, counting by 5s, making ten). A **Break it down 🧩** button shows under the keypad, and a wrong answer opens the breakdown automatically instead of a hint. After the small steps, the original question is asked again (`after` replaces its `q`, or is an object merged into the step, e.g. `{q:'So 3 × 4 = ?', text:''}`), so she links the fact to what she just built.
+
+```js
+{type:'number', q:'3 rows of 4 squares. 3 × 4 = ?', answer:12, log:'Area: 3 × 4 = 12 square units',
+  after:{q:'So 3 rows of 4 is 4 + 4 + 4. That means 3 × 4 = ?', text:''},
+  help:[
+    {type:'number', show:{pieces:['r1','r2']}, q:'{r1} has 4 squares. Add {r2}: 4 + 4 = ?', answer:8, hint:'4 + 4 is a double.'},
+    {type:'number', show:{pieces:['r1','r2','r3']}, q:'2 rows made 8. Now add {r3}: 8 + 4 = ?', answer:12, hint:'Start at 8 and count up 4 more on your fingers.'}
+  ]}
+```
+
+Give the figure one piece per row (see `rows()` in the Unit 5 lesson) so each help step can colour the rows she has added so far. If the sum is naturally multi-step (walking around a perimeter), make the walk the real steps instead of hiding it in `help`.
 
 In text, `{A}` becomes a colour swatch plus the piece's label, and `{#A}` a swatch only.
 
@@ -86,4 +101,4 @@ For homework that isn't about shapes (spelling, reading, word problems), leave o
 ## Lessons so far
 
 - `2026-12-10-math-lesson-7-area.js`: Lesson 7 homework, area of composite shapes (4 problems).
-- `2026-12-10-math-unit-5-words.js`: Unit 5 math words (area and perimeter). Two learn rounds, then the practice test: Part A matching (2 sets) and Part B (4 problems). Real test: Tuesday, December 22.
+- `2026-12-10-math-unit-5-words.js`: Unit 5 math words (area and perimeter). Two learn rounds, then the practice test: Part A matching (2 sets) and Part B (4 problems). Real test: Tuesday, December 22. Learn rounds use short options, a picture check between words, and `help` breakdowns for 3 × 4 and 3 × 5; the perimeter is walked side by side with labels that fill in.

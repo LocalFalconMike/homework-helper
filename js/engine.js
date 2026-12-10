@@ -77,7 +77,7 @@ function build(saved) {
   R = r;
   if (saved) {
     r.mark = saved.mark || {}; r.work = saved.work || []; r.fin = !!saved.fin;
-    for (const p of saved.picks || []) applyPick(r, p.at, p.c);
+    for (const p of saved.picks || []) p.help ? applyHelp(r, p.at) : applyPick(r, p.at, p.c);
     r.i = Math.min(saved.i || 0, r.steps.length - 1);
   }
   return r;
@@ -122,7 +122,7 @@ function draw() {
   s += `<path class="outline" d="${f.outline}"/>`;
   if (view.cut) s += `<line class="cutdone" ${f.cuts[view.cut].done}/>`;
   for (const c of view.cuts || []) s += `<g class="cut" data-cut="${c}" tabindex="0" role="button" aria-label="${esc(f.cuts[c].label)}"><line class="hitl" ${f.cuts[c].line}/><line class="dash" ${f.cuts[c].line}/></g>`;
-  s += f.labels || '';
+  s += view.labels != null ? view.labels : (f.labels || '');
   els.fig.innerHTML = s;
   els.fig.querySelectorAll('.cut').forEach(g => { g.onclick = () => pickCut(g.dataset.cut); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickCut(g.dataset.cut); } }; });
 }
@@ -144,7 +144,7 @@ const fb = (m, c) => { els.fb.className = c || ''; els.fb.innerHTML = m || ''; }
 const lock = () => els.ctl.querySelectorAll('button,input').forEach(b => b.disabled = true);
 function nextBtn() { const b = document.createElement('button'); b.className = 'big next'; b.textContent = 'Next ➜'; b.onclick = advance; els.ctl.appendChild(b); b.focus({preventScroll:true}); }
 function advance() { R.i++; save(); show(); }
-function btns(list) { const d = document.createElement('div'); d.className = 'opts'; for (const [t, f] of list) { const b = document.createElement('button'); b.textContent = t; if (t.length > 28) b.className = 'long'; b.onclick = () => f(b); d.appendChild(b); } els.ctl.appendChild(d); }
+function btns(list) { const d = document.createElement('div'); d.className = 'opts'; const long = list.some(([t]) => t.length > 28); for (const [t, f] of list) { const b = document.createElement('button'); b.textContent = t; if (long) b.className = 'long'; b.onclick = () => f(b); d.appendChild(b); } els.ctl.appendChild(d); }
 
 function show() {
   const st = R.steps[R.i]; tries = 0; entry = ''; fb('');
@@ -171,6 +171,7 @@ function show() {
     inp.focus({preventScroll:true});
   } else if (st.type === 'cut') btns(st.cuts.map(c => [P.figure.cuts[c].label, () => pickCut(c)]));
   else if (st.type === 'end') endButtons();
+  if (st.help) { const d = document.createElement('div'); d.className = 'opts helpbar'; const b = document.createElement('button'); b.className = 'helpb'; b.textContent = 'Break it down 🧩'; b.onclick = helpNow; d.appendChild(b); els.ctl.appendChild(d); }
 }
 function endButtons() {
   if (!R.fin) { R.fin = true; save(); tabs.querySelector('a.on') && (tabs.querySelector('a.on').textContent += ' ✓'); }
@@ -198,6 +199,11 @@ function answer(ok, el) {
     drawSide(); lock(); save();
     fb(PRAISE[Math.floor(Math.random() * PRAISE.length)] + (st.yes ? ' ' + fmt(st.yes) : ''), 'good');
     nextBtn();
+  } else if (st.help) {
+    el.classList.remove('shake'); void el.getBoundingClientRect(); el.classList.add('shake');
+    if (st.type === 'number') entry = '';
+    lock(); fb("Not quite. Let's break it into smaller steps! 🧩", 'bad');
+    setTimeout(helpNow, 900);
   } else {
     tries++;
     el.classList.remove('shake'); void el.getBoundingClientRect(); el.classList.add('shake');
@@ -215,6 +221,17 @@ function applyPick(r, at, c) {
   const extra = left.length && st.againQ ? [{type:'cut', q:st.againQ, cuts:left, prev:c}] : [];
   r.steps.splice(at + 1, 0, ...cut.steps, ...extra);
 }
+/* help: smaller teaching steps slotted in before this step; the step is then asked again (q replaced by `after`) */
+function applyHelp(r, at) {
+  const st = r.steps[at]; if (!st || !st.help) return;
+  r.picks.push({at, help:1});
+  const again = Object.assign({}, st, {help:null}, typeof st.after === 'string' ? {q:st.after} : st.after || {});
+  r.steps.splice(at, 1, ...st.help, again);
+}
+function helpNow() {
+  const st = R.steps[R.i]; if (!st.help || els.ctl.querySelector('.next')) return;
+  applyHelp(R, R.i); save(); show();
+}
 function pickCut(c) {
   const st = R.steps[R.i]; if (st.type !== 'cut' || !st.cuts.includes(c) || els.ctl.querySelector('.next')) return;
   applyPick(R, R.i, c);
@@ -231,6 +248,7 @@ document.addEventListener('keydown', e => {
 window.HW = {
   lessons: LESSONS,
   step: () => R && R.steps[R.i],
+  help: helpNow,
   solve() {
     const st = R.steps[R.i];
     if (st.type === 'start') return advance();
