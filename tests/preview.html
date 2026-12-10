@@ -1,0 +1,9 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Phone and tablet preview</title>
+<!-- Dev tool: open tests/preview.html from a local server (python3 -m http.server 8000 in the repo).
+     Shows the app in a 390x844 phone frame and an 820x1180 tablet frame. Add #lessonId/problemId to the URL to open a problem in both. -->
+<style>body{margin:0;background:#333;display:flex;gap:24px;padding:16px;font:14px sans-serif;color:#eee}figure{margin:0}figcaption{margin-bottom:6px}iframe{border:0;background:#fff;display:block}</style>
+<figure><figcaption>Phone 390×844</figcaption><iframe id="phone" width="390" height="844"></iframe></figure>
+<figure><figcaption>Tablet 820×1180</figcaption><iframe id="tablet" width="820" height="1180"></iframe></figure>
+<script>for (const f of document.querySelectorAll('iframe')) f.src = '../' + location.hash;</script>

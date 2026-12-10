@@ -9,6 +9,7 @@ The parent comes to a Claude session with photos or a PDF of today's homework (w
 1. Read every problem carefully. If an answer key is given, use it only to check your steps; **never show answers in the app**.
 2. Add a lesson file `lessons/YYYY-MM-DD-subject-short-name.js` (date the homework was sent home) and add its filename to `lessons/lessons.json`.
 3. Run `node tests/check.js`. It plays every problem start to finish and must print `ok` for all with no errors.
+   Then eyeball it at phone size: open `tests/preview.html` from a local server (phone 390×844 and tablet 820×1180 side by side; add `#lessonId/problemId` to the URL). On a phone, the figure, the question and the whole keypad must fit on one screen; the engine scrolls each new step into view on narrow screens and `css/app.css` has a `@media(max-width:600px)` block that tightens spacing.
 4. Commit and push to `main`. The site updates within a minute or two.
 5. Tell the parent which problems were added. Point out any problem you couldn't read or weren't sure about.
 

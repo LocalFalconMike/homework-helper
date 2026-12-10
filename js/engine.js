@@ -172,6 +172,7 @@ function show() {
     inp.focus({preventScroll:true});
   } else if (st.type === 'cut') btns(st.cuts.map(c => [P.figure.cuts[c].label, () => pickCut(c)]));
   else if (st.type === 'end') endButtons();
+  if (innerWidth <= 600) { const top = (els.fig ? els.fig.closest('.card') : els.q.closest('.card')).getBoundingClientRect().top + scrollY - 6; scrollTo(0, Math.max(0, top)); }
   if (st.help) { const d = document.createElement('div'); d.className = 'opts helpbar'; const b = document.createElement('button'); b.className = 'helpb'; b.textContent = 'Break it down 🧩'; b.onclick = helpNow; d.appendChild(b); els.ctl.appendChild(d); }
 }
 function endButtons() {
@@ -180,7 +181,7 @@ function endButtons() {
   const list = [];
   if (nx) list.push([`Go to ${nx.tab || 'the next problem'} ➜`, () => go(L.id + '/' + nx.id)]);
   else list.push(['All done! Back home 🏠', () => go('')]);
-  if (P.figure) list.push(['Count all the squares 🔢', () => { view.nums = view.nums ? null : numbers({how:'all'}); draw(); fb(view.nums ? 'Every square has a number now. Does the last number match your total?' : '', 'good'); }]);
+  if (P.figure && P._cells.length) list.push(['Count all the squares 🔢', () => { view.nums = view.nums ? null : numbers({how:'all'}); draw(); fb(view.nums ? 'Every square has a number now. Does the last number match your total?' : '', 'good'); }]);
   list.push(['Start this one over', () => { delete (store[L.id] || {})[P.id]; persist(); R = build(null); show(); }]);
   btns(list);
 }
