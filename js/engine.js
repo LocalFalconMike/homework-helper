@@ -112,7 +112,9 @@ function draw() {
   for (const [x, y] of P._cells) {
     const hit = ps.filter(p => inP(p, x, y));
     const fill = hit.length > 1 ? COLORS.purple : hit.length ? COLORS[hit[0].color] || hit[0].color : 'var(--cell)';
-    s += `<rect class="cell${fp && !inP(fp, x, y) ? ' dim' : ''}" x="${x * U + 1.5}" y="${y * U + 1.5}" width="${U - 3}" height="${U - 3}" rx="${U > 30 ? 5 : 3}" fill="${fill}"/>`;
+    const dim = fp && !inP(fp, x, y) ? ' dim' : '';
+    s += f.dots ? `<circle class="cell${dim}" cx="${x * U + U / 2}" cy="${y * U + U / 2}" r="${U * .36}" fill="${fill}"/>`
+      : `<rect class="cell${dim}" x="${x * U + 1.5}" y="${y * U + 1.5}" width="${U - 3}" height="${U - 3}" rx="${U > 30 ? 5 : 3}" fill="${fill}"/>`;
     const n = view.nums && view.nums[x + ',' + y];
     const t = hit.length > 1 && view.overlap ? '×2' : n || '';
     if (t) s += `<text class="cn" x="${x * U + U / 2}" y="${y * U + U / 2 + 6}" style="font-size:${U > 30 ? 18 : Math.round(U * .55)}px${hit.length ? '' : ';fill:var(--ink)'}">${t}</text>`;
@@ -133,7 +135,7 @@ function fmt(s) {
   });
 }
 function drawSide() {
-  if (P.choices) els.choices.innerHTML = Object.keys(P.choices).map(k => `<div class="ch ${R.mark[k] || ''}"><b>${esc(k)}</b><span>${esc(P.choices[k])}</span>${R.mark[k] === 'o' ? '<em>circled ⭕</em>' : R.mark[k] === 'x' ? '<em>crossed out</em>' : ''}</div>`).join('');
+  if (P.choices) els.choices.innerHTML = Object.keys(P.choices).map(k => `<div class="ch ${R.mark[k] === 'x' ? 'x' : R.mark[k] ? 'o' : ''}"><b>${esc(k)}</b><span>${esc(P.choices[k])}</span>${R.mark[k] === 'o' ? '<em>circled ⭕</em>' : R.mark[k] === 'x' ? '<em>crossed out</em>' : R.mark[k] ? `<em>✓ ${esc(R.mark[k])}</em>` : ''}</div>`).join('');
   els.work.innerHTML = R.work.length ? R.work.map(w => `<li>${fmt(w)}</li>`).join('') : '<li class="none">Your answers will show up here.</li>';
 }
 
@@ -142,7 +144,7 @@ const fb = (m, c) => { els.fb.className = c || ''; els.fb.innerHTML = m || ''; }
 const lock = () => els.ctl.querySelectorAll('button,input').forEach(b => b.disabled = true);
 function nextBtn() { const b = document.createElement('button'); b.className = 'big next'; b.textContent = 'Next ➜'; b.onclick = advance; els.ctl.appendChild(b); b.focus({preventScroll:true}); }
 function advance() { R.i++; save(); show(); }
-function btns(list) { const d = document.createElement('div'); d.className = 'opts'; for (const [t, f] of list) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => f(b); d.appendChild(b); } els.ctl.appendChild(d); }
+function btns(list) { const d = document.createElement('div'); d.className = 'opts'; for (const [t, f] of list) { const b = document.createElement('button'); b.textContent = t; if (t.length > 28) b.className = 'long'; b.onclick = () => f(b); d.appendChild(b); } els.ctl.appendChild(d); }
 
 function show() {
   const st = R.steps[R.i]; tries = 0; entry = ''; fb('');
@@ -151,12 +153,14 @@ function show() {
   draw(); drawSide();
   const n = R.steps.slice(0, R.i + 1).filter(s => s.type !== 'start' && s.type !== 'end').length;
   const plain = st.type === 'start' || st.type === 'end';
-  els.q.innerHTML = (plain ? '' : `<p class="step">Step ${n}</p>`) + `<h2>${fmt(st.q || st.title)}</h2>` + (st.text ? `<p class="txt">${fmt(st.text)}</p>` : '');
+  els.q.innerHTML = (plain ? '' : `<p class="step">Step ${n}</p>`) + `<h2>${fmt(st.q || st.title)}</h2>` + (st.text ? `<p class="txt">${fmt(st.text)}</p>` : '') + (st.pic ? `<div class="pic" aria-hidden="true">${st.pic}</div>` : '');
   els.ctl.innerHTML = '';
   if (st.type === 'start') btns([[st.button || "Let's go! 🚀", advance]]);
   else if (st.type === 'choice') {
-    const opts = st.options === 'choices-left' ? Object.keys(P.choices).filter(k => !R.mark[k]) : st.options;
-    btns(opts.map(o => [o, b => answer(o === st.answer, b)]));
+    if (st.options === 'choices-left') {
+      const left = Object.keys(P.choices).filter(k => !R.mark[k]);
+      btns(left.map(k => [`${k}.  ${P.choices[k]}`, b => answer(k === st.answer, b)]));
+    } else btns(st.options.map(o => [o, b => answer(o === st.answer, b)]));
   } else if (st.type === 'number') {
     els.ctl.innerHTML = '<div class="ans" id="ans" aria-live="polite">?</div><div class="pad">' + [1,2,3,4,5,6,7,8,9].map(k => `<button data-k="${k}">${k}</button>`).join('') + '<button data-k="del" aria-label="Erase">⌫</button><button data-k="0">0</button><button data-k="ok" class="ok">Check ✓</button></div>';
     els.ctl.querySelectorAll('.pad button').forEach(b => b.onclick = () => key(b.dataset.k));
