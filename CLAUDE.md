@@ -59,10 +59,10 @@ registerLesson({
 | `choice` | `q`, `options` (array, or `'choices-left'`: buttons show each unused letter with its text, so matching works on a phone), `answer` |
 | `number` | `q`, `answer` (a number; she types it on a big keypad) |
 | `word` | `q`, `answer` (a string or an array of accepted strings; case-insensitive) |
-
-Any step can carry `say`: text the phone reads aloud (browser speech) when the step opens, with a **Hear it 🔊** button to replay it. Use it for spelling tests: `say` the word and a sentence, and put the sentence with a blank in `text` in case the sound is off.
 | `cut` | `q`, `cuts: ['v','h']`, `againQ` (asks her to cut the other way next) |
 | `end` | `title`, `text` |
+
+Any step can carry `say`: text the phone reads aloud (browser speech) when the step opens, with a **Hear it 🔊** button to replay it. Use it for spelling tests: `say` the word and a sentence, and put the sentence with a blank in `text` in case the sound is off.
 
 Optional on any answer step: `hint`, `hint2`, `count: {how:'col'|'row'|'piece'|'all', piece:'A'}`, `log` (a line added to "Your work"), `yes` (extra praise text), `mark: {C:'x'}` (cross out), `{A:'o'}` (circle) or `{C:'1. Area'}` (matched to a word, for match-it tests), `pic` (a small inline SVG shown under the question; see the Unit 5 lesson for helpers), `show` (what the figure shows: `{pieces:['A','B'], focus:'A', cut:'v', overlap:true, labels:'<text ...>'}`; `labels` replaces the figure's labels for this step, so a side can change from `? feet` to `5 feet` as she finds it), `text` (a line under the question).
 
