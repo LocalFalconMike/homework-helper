@@ -105,3 +105,4 @@ For homework that isn't about shapes (spelling, reading, word problems), leave o
 
 - `2026-12-10-math-lesson-7-area.js`: Lesson 7 homework, area of composite shapes (4 problems).
 - `2026-12-10-math-unit-5-words.js`: Unit 5 math words (area and perimeter). Two learn rounds, then the practice test: Part A matching (2 sets) and Part B (4 problems). Real test: Tuesday, December 22. Learn rounds use short options, a picture check between words, and `help` breakdowns for 3 × 4 and 3 × 5; the perimeter is walked side by side with labels that fill in.
+- `2026-12-15-math-lesson-9-perimeter.js`: Lesson 9 homework, perimeter of polygons (5 problems; already handed in, `done: true`). Shapes aren't on a grid: a `poly()` helper draws each polygon, turns walked sides red and shows the running sum in the middle. Problem 5's "___ says" uses the made-up name Max.
