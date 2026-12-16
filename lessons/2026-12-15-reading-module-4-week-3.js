@@ -40,6 +40,7 @@ const use = (sentence, options, answer, hint) => ({type:'choice', q:sentence.rep
 registerLesson({
   id: '2026-12-15-reading-module-4-week-3',
   date: '2026-12-15',
+  done: true,   // she finished it (2026-12-16); shown as done on every device
   subject: 'Reading',
   title: 'Module 4 Week 3: Spelling and vocabulary',
   intro: 'Story: Two Bear Cubs. Sort the long u spellings, practise spelling them, then learn the vocabulary words!',
