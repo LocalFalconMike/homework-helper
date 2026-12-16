@@ -154,7 +154,8 @@ function show() {
   draw(); drawSide();
   const n = R.steps.slice(0, R.i + 1).filter(s => s.type !== 'start' && s.type !== 'end').length;
   const plain = st.type === 'start' || st.type === 'end';
-  els.q.innerHTML = (plain ? '' : `<p class="step">Step ${n}</p>`) + `<h2>${fmt(st.q || st.title)}</h2>` + (st.text ? `<p class="txt">${fmt(st.text)}</p>` : '') + (st.pic ? `<div class="pic" aria-hidden="true">${st.pic}</div>` : '');
+  els.q.innerHTML = (plain ? '' : `<p class="step">Step ${n}</p>`) + `<h2>${fmt(st.q || st.title)}</h2>` + (st.text ? `<p class="txt">${fmt(st.text)}</p>` : '') + (st.pic ? `<div class="pic" aria-hidden="true">${st.pic}</div>` : '') + (st.say ? '<button class="say" type="button">Hear it 🔊</button>' : '');
+  if (st.say) { els.q.querySelector('.say').onclick = () => speak(st.say); speak(st.say); }
   els.ctl.innerHTML = '';
   if (st.type === 'start') btns([[st.button || "Let's go! 🚀", advance]]);
   else if (st.type === 'choice') {
@@ -166,7 +167,7 @@ function show() {
     els.ctl.innerHTML = '<div class="ans" id="ans" aria-live="polite">?</div><div class="pad">' + [1,2,3,4,5,6,7,8,9].map(k => `<button data-k="${k}">${k}</button>`).join('') + '<button data-k="del" aria-label="Erase">⌫</button><button data-k="0">0</button><button data-k="ok" class="ok">Check ✓</button></div>';
     els.ctl.querySelectorAll('.pad button').forEach(b => b.onclick = () => key(b.dataset.k));
   } else if (st.type === 'word') {
-    els.ctl.innerHTML = '<form class="word"><input id="wordIn" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer"><button class="big" type="submit">Check ✓</button></form>';
+    els.ctl.innerHTML = '<form class="word"><input id="wordIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your answer"><button class="big" type="submit">Check ✓</button></form>';
     const inp = $('wordIn');
     els.ctl.querySelector('form').onsubmit = e => { e.preventDefault(); const v = inp.value.trim().toLowerCase(); if (!v) { fb('Type your answer first.', 'bad'); return; } const ok = [].concat(st.answer).some(a => String(a).toLowerCase() === v); answer(ok, inp); if (!ok) inp.select(); };
     inp.focus({preventScroll:true});
@@ -175,6 +176,8 @@ function show() {
   if (innerWidth <= 600) { const top = (els.fig ? els.fig.closest('.card') : els.q.closest('.card')).getBoundingClientRect().top + scrollY - 6; scrollTo(0, Math.max(0, top)); }
   if (st.help) { const d = document.createElement('div'); d.className = 'opts helpbar'; const b = document.createElement('button'); b.className = 'helpb'; b.textContent = 'Break it down 🧩'; b.onclick = helpNow; d.appendChild(b); els.ctl.appendChild(d); }
 }
+/* read a step's `say` text aloud (spelling tests); silent where the device has no voice */
+function speak(t) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = .8; speechSynthesis.speak(u); } catch (e) {} }
 function endButtons() {
   if (!R.fin) { R.fin = true; save(); tabs.querySelector('a.on') && (tabs.querySelector('a.on').textContent += ' ✓'); }
   const k = L.problems.indexOf(P), nx = L.problems.slice(k + 1).concat(L.problems.slice(0, k)).find(p => !(prog(L, p) || {}).fin);
