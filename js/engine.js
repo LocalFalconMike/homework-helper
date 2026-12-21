@@ -40,7 +40,7 @@ function home() {
   app.innerHTML = ls.length ? '<div class="list">' + ls.map(l => {
     const n = l.problems.length, d = l.done ? n : doneCount(l);
     const when = l.test ? `Test on ${fmtDate(l.test)}` : fmtDate(l.date);
-    return `<a class="card" href="#${esc(l.id)}"><p class="when">${esc(when)} · ${esc(l.subject || '')}</p><h3>${esc(l.title)}</h3><p class="meta">${l.done ? 'Finished ✅ (you can still practise)' : d === n ? 'All done! ✅' : `${d} of ${n} done`}${l.test && !l.done ? ' · Practise a little every day until then! 📅' : ''}</p><div class="bar"><i style="width:${Math.round(100 * d / n)}%"></i></div></a>`;
+    return `<a class="card" href="#${esc(l.id)}"><p class="when">${esc(when)} · ${esc(l.subject || '')}</p><h3>${esc(l.title)}</h3><p class="meta">${l.done ? 'Finished ✅ (you can still practise)' : d === n ? 'All done! ✅' : `${d} of ${n} done`}${l.test && !l.done ? ' · Practise a little every day until then! 📅' : ''}${l.links && l.links.length && !l.done ? ' · Review game inside! 🎮' : ''}</p><div class="bar"><i style="width:${Math.round(100 * d / n)}%"></i></div></a>`;
   }).join('') + '</div>' : '<div class="card empty"><h2>No homework yet!</h2><p>Check back soon. 😊</p></div>';
 }
 
@@ -49,7 +49,8 @@ function lessonPage(l) {
   titleEl.textContent = l.title;
   subEl.textContent = (l.intro || 'Pick a problem to start.');
   tabs.innerHTML = '';
-  app.innerHTML = '<div class="list">' + l.problems.map((p, k) => {
+  const ext = (l.links || []).map(x => `<a class="card ext" href="${esc(x.url)}" target="_blank" rel="noopener"><p class="when">${esc(x.tab || 'Extra practice')} ↗</p><h3>${esc(x.title)}</h3><p class="meta">${esc(x.text || 'Opens in a new tab.')}</p></a>`).join('');
+  app.innerHTML = '<div class="list">' + ext + l.problems.map((p, k) => {
     const s = prog(l, p);
     return `<a class="card" href="#${esc(l.id)}/${esc(p.id)}"><p class="when">${esc(p.tab || 'Problem ' + (k + 1))}</p><h3>${esc(p.title)}</h3><p class="meta">${s && s.fin ? 'Done! ✅' : s && s.i ? 'Keep going ➜' : 'Not started yet'}</p></a>`;
   }).join('') + '</div>';

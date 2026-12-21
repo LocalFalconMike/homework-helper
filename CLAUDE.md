@@ -42,6 +42,7 @@ registerLesson({
   intro: 'One line shown above the problem list.',
   done: true,                     // optional: homework already handed in; home screen shows it as Finished on every device and lists it last
   test: '2026-12-22',             // optional: a real test date; the home card says "Test on Tuesday, December 22" and "practise a little every day until then" instead of the date it came home
+  links: [{tab:'Review game', title:'Area and perimeter Blooket 🎮', url:'https://…', text:'…'}],  // optional: outside practice (e.g. a game the teacher sent); shown as dashed cards at the top of the problem list, open in a new tab
   problems: [{
     id: 'problem-1', tab: 'Problem 1', title: "Lee's new garden",
     choices: { A: '(2 × 9) + (2 × 6)', ... },          // optional: multiple-choice panel she crosses out / circles
@@ -106,6 +107,6 @@ For homework that isn't about shapes (spelling, reading, word problems), leave o
 ## Lessons so far
 
 - `2026-12-10-math-lesson-7-area.js`: Lesson 7 homework, area of composite shapes (4 problems).
-- `2026-12-10-math-unit-5-words.js`: Unit 5 math words (area and perimeter). Two learn rounds, then the practice test: Part A matching (2 sets) and Part B (4 problems). Real test: Tuesday, December 22. Learn rounds use short options, a picture check between words, and `help` breakdowns for 3 × 4 and 3 × 5; the perimeter is walked side by side with labels that fill in.
+- `2026-12-10-math-unit-5-words.js`: Unit 5 math words (area and perimeter). Two learn rounds, then the practice test: Part A matching (2 sets) and Part B (4 problems). Real test: Tuesday, December 22. Links the teacher's optional Blooket review game (`links`). Learn rounds use short options, a picture check between words, and `help` breakdowns for 3 × 4 and 3 × 5; the perimeter is walked side by side with labels that fill in.
 - `2026-12-15-math-lesson-9-perimeter.js`: Lesson 9 homework, perimeter of polygons (5 problems; already handed in, `done: true`). Shapes aren't on a grid: a `poly()` helper draws each polygon, turns walked sides red and shows the running sum in the middle. Problem 5's "___ says" uses the made-up name Max.
 - `2026-12-15-reading-module-4-week-3.js`: Reading Module 4 Week 3 (story: Two Bear Cubs). Long u spelling sorts (fill in the vowel team), listen-and-type spelling with `say`, irregular words (truly, truth) and bonus words, then vocabulary: learn, match, use in a sentence. Finished (`done: true`); test date not known yet.

@@ -55,7 +55,11 @@ const rows = (w, h, color) => { const o = {all:{x:0,y:0,w,h,color,label:'all'}};
 registerLesson({
   id: '2026-12-10-math-unit-5-words',
   date: '2026-12-10',
-  test: '2026-12-22',   // the real test; the home card says to practise until then instead of showing the date it came home
+  test: '2026-12-22',
+  links: [   // the teacher's optional review game (sent 2026-12-21, the night before the test)
+    {tab:'Review game', title:'Area and perimeter Blooket 🎮', url:'https://play.blooket.com/play?hwId=6b22a3a0be579b25520aee57',
+      text:'A fun review game from your teacher. Type just your first name if it asks.'}
+  ],   // the real test; the home card says to practise until then instead of showing the date it came home
   subject: 'Math',
   title: 'Unit 5 math words: practice test',
   intro: 'The real test is Tuesday, December 22. Practise a little every day until then: learn the words first, then try the practice test!',
