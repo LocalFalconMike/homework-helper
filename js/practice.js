@@ -238,6 +238,9 @@ function record(s, level, clean) {
 }
 
 const ANSWER = new Set(['number', 'choice', 'word']);
+/* active time: each new screen adds the time since the last one, capped at 2 minutes, so breaks and an app left open don't count */
+const tickActive = o => { const n = Date.now(); o.active = (o.active || 0) + Math.min(n - (o.lastAct || n), 120000); o.lastAct = n; };
+const activeMin = o => Math.round((o.active || 0) / 6000) / 10;
 const textOf = t => typeof t === 'function' ? t() : t || '';
 function genItem(pack, ses, idx, labelFn) {
   const it = ses.items[idx], sk = pack.skills.find(s => s.id === it.skill);
@@ -279,8 +282,9 @@ function play(pack) {
     onHelp(st) { const it = ses.items[st._item]; if (it) { it.help = true; saveDB(); } },
     onExplain(st) { const it = ses.items[st._item]; if (it) { it.help = true; it.explained = true; saveDB(); } },
     onRight(st, first, R) { curR = R; if (st._end) finishItem(pack, pd, ses, st._item, R); },
-    onShow(st) { if (st.type === 'end' && !ses.done) finishSession(pack, pd, ses); },
+    onShow(st) { tickActive(ses); saveDB(); if (st.type === 'end' && !ses.done) finishSession(pack, pd, ses); },
     endList:() => [['Back home 🏠', () => HW.go('')], ['Show a grown-up 📊', () => HW.go('grown-ups')]]};
+  ses.lastAct = Date.now();   // a resumed session starts counting from now, not from when it was left
   HW.play({id:'practice-' + pack.id, title:pack.title}, problem);
 }
 
@@ -312,7 +316,7 @@ function replaceSteps(R, j, steps) {
 }
 function finishSession(pack, pd, ses) {
   ses.done = true;
-  const done = ses.items.filter(i => i.done), clean = done.filter(i => !i.miss && !i.help).length, minutes = Math.round((Date.now() - ses.started) / 6000) / 10;
+  const done = ses.items.filter(i => i.done), clean = done.filter(i => !i.miss && !i.help).length, minutes = activeMin(ses);
   pd.log.push({day:ses.day, n:done.length, clean, min:minutes, tags:ses.tags}); if (pd.log.length > 200) pd.log.shift();
   saveDB();
   if (window.HWRecords) HWRecords.add({kind:'practice', pack:pack.id, packTitle:pack.title, day:ses.day, minutes, firstTry:clean, of:done.length, tags:ses.tags,
@@ -372,7 +376,7 @@ function playCheckup(pack, mode) {
       if (st.wrong && !ok && given != null) { const w = st.wrong[String(given)]; if (w && w.tag) { it.tags = it.tags || []; it.tags.push(w.tag); } } },
     onRate(st, v) { if (st._feel) ck[st._feel === 'before' ? 'feelBefore' : 'feelAfter'] = v; else if (st._sure) ck.items[st._item].sure = v;
       if (st._feel === 'before' && timed) startTimer(ck); },
-    onShow(st) { if (st.type === 'end' && !ck.done) finishCheckup(pack, pd, ck); },
+    onShow(st) { tickActive(ck); if (st.type === 'end' && !ck.done) finishCheckup(pack, pd, ck); },
     endList:() => [['Back home 🏠', () => HW.go('')], ['Show a grown-up 📊', () => HW.go('grown-ups')]]};
   HW.play({id:'checkup-' + pack.id, title:pack.title}, problem);
 }
@@ -397,7 +401,7 @@ function finishCheckup(pack, pd, ck) {
     if (!it.ok) { s.boost = 2; for (const t of it.tags || []) { const g = pd.tags[t] || (pd.tags[t] = {n:0}); g.n++; g.last = today(); } } }
   saveDB();
   const sureWrong = ck.items.filter(i => !i.ok && i.sure === SURE[0]).length, guessRight = ck.items.filter(i => i.ok && i.sure === SURE[2]).length;
-  if (window.HWRecords) HWRecords.add({kind:'checkup', mode:ck.mode, pack:pack.id, packTitle:pack.title, minutes:Math.round((Date.now() - ck.started) / 6000) / 10,
+  if (window.HWRecords) HWRecords.add({kind:'checkup', mode:ck.mode, pack:pack.id, packTitle:pack.title, minutes:activeMin(ck),
     limitMinutes:ck.limit ? ck.limit / 60 : null, overtimeParts:ck.overtime, feelBefore:ck.feelBefore, feelAfter:ck.feelAfter, score, of:parts.length,
     questionsRight:ck.items.filter(i => i.ok).length, questions:ck.items.length, sureButWrong:sureWrong, guessedButRight:guessRight,
     items:ck.items.map(i => ({skill:i.skill, name:(pack.skills.find(s => s.id === i.skill) || {}).name, ok:i.ok, sure:i.sure, tags:i.tags || [], parts:i.parts}))});
@@ -510,7 +514,7 @@ function recordsSection() {
   const line = r => { const when = new Date(r.at).toLocaleString(undefined, {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
     const what = r.kind === 'homework' ? `Homework: ${r.lessonTitle} · ${r.problemTitle}` : r.kind === 'practice' ? `Practice: ${r.packTitle}` : r.kind === 'checkup' ? `${r.mode === 'timed' ? 'Test mode ⏱' : 'Check-up 🌱'}: ${r.packTitle}` : `Real test: ${r.title}`;
     const sc = r.kind === 'homework' || r.kind === 'practice' ? `${r.firstTry} of ${r.of} first try` : `${r.score} of ${r.of}`;
-    return `<li><b>${HW.esc(what)}</b> · ${HW.esc(sc)}<br><small>${HW.esc(when)}${r.minutes != null ? ` · ${r.minutes} min` : ''}${r.feelBefore ? ` · felt ${HW.esc(r.feelBefore)} before, ${HW.esc(r.feelAfter || '?')} after` : ''}</small></li>`; };
+    return `<li><b>${HW.esc(what)}</b> · ${HW.esc(sc)}${r.kind === 'real-test' ? ` <button class="del" data-del="${HW.esc(r.id)}" aria-label="Delete this score">Delete</button>` : ''}<br><small>${HW.esc(when)}${r.minutes != null ? ` · ${r.minutes} min` : ''}${r.feelBefore ? ` · felt ${HW.esc(r.feelBefore)} before, ${HW.esc(r.feelAfter || '?')} after` : ''}</small></li>`; };
   return `<section class="card report"><h2>Every record 🗂️</h2>
     <p>Each homework, practice, check-up and real test score is saved as one record: <b>${st.count}</b> so far on this device.</p>
     ${recent.length ? '<ul class="recs">' + recent.map(line).join('') + '</ul>' : ''}
@@ -534,6 +538,7 @@ function wireGrownUps() {
     await HWRecords.setConfig(d.get('repo'), d.get('token') || null); const st = HWRecords.status();
     out.textContent = st.lastError ? st.lastError : st.unsynced ? `${st.unsynced} still waiting.` : 'All records synced ✅'; };
   if (fg) fg.onclick = () => { HWRecords.forget(); HW.go('grown-ups'); };
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Delete this test score?')) { HWRecords.remove(b.dataset.del); HW.go('grown-ups'); } });
 }
 
 window.registerPack = p => { PACKS[p.id] = p; };

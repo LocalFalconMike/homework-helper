@@ -79,7 +79,7 @@ function openProblem(lesson, problem) {
   for (const id of ['fig','figcard','wrap','q','fb','ctl','choices','work']) els[id] = $(id);
   R = build(P.nosave ? null : prog(L, P));
   /* homework attempts are recorded too (js/records.js), one record per time she plays a problem to the end */
-  attempt = P.nosave ? null : {kind:'homework', lesson:L.id, lessonTitle:L.title, problem:P.id, problemTitle:P.title, started:new Date().toISOString(), t0:Date.now(), resumed:R.i > 0, steps:[]};
+  attempt = P.nosave ? null : {kind:'homework', lesson:L.id, lessonTitle:L.title, problem:P.id, problemTitle:P.title, started:new Date().toISOString(), t0:Date.now(), last:Date.now(), active:0, resumed:R.i > 0, steps:[]};
   show();
 }
 function build(saved) {
@@ -225,6 +225,7 @@ function choiceButtons(st, order) {
 
 function show() {
   const st = R.steps[R.i]; tries = 0; entry = ''; token++; shownAt = Date.now(); fb(''); showing = true; pendingFb = '';
+  if (attempt) { attempt.active += Math.min(shownAt - attempt.last, 120000); attempt.last = shownAt; }   // active time only (gaps capped at 2 minutes)
   setFig(st.figure || P.figure || null);
   view = Object.assign({pieces:[], cuts:[], cut:null, nums:null, overlap:false, focus:null, extra:'', k:0}, st.show || {});
   if (st.type === 'cut') { if (st.prev) Object.assign(view, fig.cuts[st.prev].show); view.cuts = st.cuts; }
@@ -324,7 +325,7 @@ function logStep(st, ok, given) {
 function endButtons() {
   if (attempt && !attempt.logged && window.HWRecords) {
     attempt.logged = true; const s = attempt.steps;
-    HWRecords.add(Object.assign({}, attempt, {t0:undefined, logged:undefined, minutes:Math.round((Date.now() - attempt.t0) / 6000) / 10, firstTry:s.filter(x => x.first).length, of:s.length}));
+    HWRecords.add(Object.assign({}, attempt, {t0:undefined, logged:undefined, minutes:Math.round(attempt.active / 6000) / 10, last:undefined, active:undefined, firstTry:s.filter(x => x.first).length, of:s.length}));
   }
   if (P.endList) { btns(P.endList(R)); return; }
   if (!R.fin) { R.fin = true; save(); tabs.querySelector('a.on') && (tabs.querySelector('a.on').textContent += ' ✓'); }

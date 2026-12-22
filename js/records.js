@@ -21,12 +21,16 @@ function add(rec) {
   sync();
   return rec;
 }
+/* deleting adds a small {kind:'deleted', target} record instead of erasing, so it syncs the same way as everything else */
+const gone = () => new Set(recs.filter(r => r.kind === 'deleted').map(r => r.target));
+const live = () => { const g = gone(); return recs.filter(r => r.kind !== 'deleted' && !g.has(r.id)); };
+const remove = id => add({kind:'deleted', target:id});
 const stamp = () => new Date().toISOString().slice(0, 10);
 function download(name, text, type) {
   const blob = new Blob([text], {type}), url = URL.createObjectURL(blob), a = document.createElement('a');
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
-const exportJSON = () => download(`homework-records-${stamp()}.json`, JSON.stringify(recs, null, 1), 'application/json');
+const exportJSON = () => download(`homework-records-${stamp()}.json`, JSON.stringify(live(), null, 1), 'application/json');
 function exportCSV() {
   const cols = ['at', 'kind', 'title', 'mode', 'score', 'of', 'percent', 'minutes', 'feelBefore', 'feelAfter', 'details'];
   const row = r => {
@@ -38,7 +42,7 @@ function exportCSV() {
     return [r.at, r.kind, title, r.mode || '', score, of, of ? Math.round(100 * score / of) : '', r.minutes ?? '', r.feelBefore || '', r.feelAfter || '', details];
   };
   const q = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
-  download(`homework-records-${stamp()}.csv`, [cols, ...recs.map(row)].map(r => r.map(q).join(',')).join('\n'), 'text/csv');
+  download(`homework-records-${stamp()}.csv`, [cols, ...live().map(row)].map(r => r.map(q).join(',')).join('\n'), 'text/csv');
 }
 
 /* ---------- optional auto-save to a private GitHub repo ---------- */
@@ -59,9 +63,9 @@ async function sync() {
   syncing = false;
 }
 function setConfig(repo, token) { cfg.repo = (repo || '').trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, ''); if (token != null) cfg.token = token.trim(); store(CFG, cfg); return sync(); }
-const status = () => ({count:recs.length, unsynced:cfg.repo ? recs.filter(r => !(cfg.synced || []).includes(r.id)).length : null, repo:cfg.repo || '', hasToken:!!cfg.token, lastError, syncing});
+const status = () => ({count:live().length, unsynced:cfg.repo ? recs.filter(r => !(cfg.synced || []).includes(r.id)).length : null, repo:cfg.repo || '', hasToken:!!cfg.token, lastError, syncing});
 function forget() { delete cfg.token; delete cfg.repo; store(CFG, cfg); }
 
 addEventListener('online', sync);
-window.HWRecords = {add, all:() => recs, of:kind => recs.filter(r => r.kind === kind), exportJSON, exportCSV, sync, setConfig, status, forget};
+window.HWRecords = {add, remove, all:live, raw:() => recs, of:kind => live().filter(r => r.kind === kind), exportJSON, exportCSV, sync, setConfig, status, forget};
 })();
