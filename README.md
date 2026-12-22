@@ -19,4 +19,4 @@ Then open http://localhost:8000. Opening `index.html` directly won't work: lesso
 
 ## Adding homework
 
-Bring photos of the homework to a Claude session with this repo attached. See `CLAUDE.md` for the lesson format and teaching rules. Check everything with `node tests/check.js` and `node tests/practice.js`.
+Bring photos of the homework to a Claude session with this repo attached. See `CLAUDE.md` for the lesson format and teaching rules. Check everything with `node tests/check.js`, `node tests/practice.js` and `node tests/duplicates.js`.

@@ -40,7 +40,7 @@ const big = (ans, list) => list.filter(([, tag]) => tag !== 'regroup' || ans >= 
 /* the likely wrong answers for area and for perimeter of a c × h rectangle */
 const areaWrong = (c, h) => H.wrong(c * h, big(c * h, [
   [c + h, 'added-for-area', 'You added two sides. Area isn\'t adding sides. It counts the squares that cover the inside. 🟦'],
-  [2 * c + 2 * h, 'perimeter-for-area', 'That\'s the perimeter, the distance AROUND! Area counts the squares inside. 🟦'],
+  [2 * c + 2 * h, 'perimeter-for-area', 'That\'s the perimeter, the distance AROUND the edge! This time we want the area. 🟦'],
   [c * h + c, 'times-slip', 'Close! That\'s one row too many. Check how many rows there are.'],
   [c * h - c, 'times-slip', 'Close! That\'s one row too few. Check how many rows there are.'],
   [c * h + 1, 'add-slip', 'So close! Check your counting or adding.'], [c * h - 1, 'add-slip', 'So close! Check your counting or adding.'],
@@ -455,9 +455,9 @@ registerPack({
     gen(r) {
       const u = r.pick(H.UNITS), c = r.int(3, 7), h = r.int(2, 4), g = H.grid(c, h, {top:`${c} ${u.ab}`, left:`${h} ${u.ab}`}), rows = Array.from({length:h}, (_, i) => 'r' + (i + 1));
       return [{type:'choice', figure:g, show:{pieces:rows}, q:`We counted the <b>squares inside</b>: ${c * h}. Is that ${c * h} ${u.many} or ${c * h} ${u.sq}?`, options:r.shuffle([`${c * h} ${u.many}`, `${c * h} ${u.sq}`]), answer:`${c * h} ${u.sq}`,
-          hint:'We counted squares, so the unit has the word "square" in it.', wrong:{[`${c * h} ${u.many}`]:{tag:'unit-area', say:`We counted SQUARES, so it's square ${u.many}.`}}, explain:`We counted squares, so the answer is in square units: <b>${c * h} ${u.sq}</b>.`},
+          hint:'We counted squares, so the unit has the word "square" in it.', wrong:{[`${c * h} ${u.many}`]:{tag:'unit-area', say:`The word "square" goes with squares: ${u.sq}.`}}, explain:`We counted squares, so the answer is in square units: <b>${c * h} ${u.sq}</b>.`},
         {type:'choice', figure:g, q:`We walked around the <b>edge</b>: ${2 * c + 2 * h}. Is that ${2 * c + 2 * h} ${u.many} or ${2 * c + 2 * h} ${u.sq}?`, options:r.shuffle([`${2 * c + 2 * h} ${u.many}`, `${2 * c + 2 * h} ${u.sq}`]), answer:`${2 * c + 2 * h} ${u.many}`,
-          hint:'The edge is a line, not squares.', wrong:{[`${2 * c + 2 * h} ${u.sq}`]:{tag:'unit-perimeter', say:`The edge is a line, not squares, so it's just ${u.many}.`}}, explain:`We measured a line around the edge, not squares, so it's <b>${2 * c + 2 * h} ${u.many}</b>.`}];
+          hint:'The edge is a line, not squares.', wrong:{[`${2 * c + 2 * h} ${u.sq}`]:{tag:'unit-perimeter', say:`A line around the edge isn't squares. No "square" in the unit: just ${u.many}.`}}, explain:`We measured a line around the edge, not squares, so it's <b>${2 * c + 2 * h} ${u.many}</b>.`}];
     }}
   ]
 });

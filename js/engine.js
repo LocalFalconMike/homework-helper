@@ -171,7 +171,21 @@ function drawSide() {
 /* Read-aloud is ON by default: every question (with its choices), every message box, and each square or side she taps.
    The 🔊/🔇 button in the header mutes it, remembered on this device. speak(t, true) queues instead of interrupting. */
 let voiceOn = (() => { try { return localStorage.getItem('hw-voice') !== 'off'; } catch (e) { return true; } })();
-function speak(t, queue, rate) { try { if (!t) return; if (!queue) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = rate || .9; speechSynthesis.speak(u); } catch (e) {} }
+/* use the most natural English voice the phone has (Premium / Enhanced / Natural / Google voices), never the novelty
+   or old robotic ones; voices load late on some phones, so pick again when the list changes */
+let bestVoice = null;
+const NOVELTY = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph|kathy|grandma|grandpa|eddy|flo|reed|rocko|sandy|shelley/i;
+function pickVoice() {
+  try {
+    const score = v => (/^en[-_]US/i.test(v.lang) ? 6 : /^en/i.test(v.lang) ? 3 : -99) + (/premium/i.test(v.name) ? 8 : 0) + (/enhanced|natural|neural|wavenet|online/i.test(v.name) ? 6 : 0)
+      + (/google/i.test(v.name) ? 4 : 0) + (/samantha|ava|zoe|allison|susan|aria|jenny|nicky/i.test(v.name) ? 2 : 0) + (v.localService === false ? 1 : 0) + (NOVELTY.test(v.name) ? -20 : 0);
+    const vs = speechSynthesis.getVoices().filter(v => score(v) > 0).sort((a, b) => score(b) - score(a));
+    bestVoice = vs[0] || null;
+  } catch (e) {}
+}
+try { pickVoice(); speechSynthesis.addEventListener('voiceschanged', pickVoice); } catch (e) {}
+function speak(t, queue, rate) { try { if (!t) return; if (!queue) speechSynthesis.cancel(); if (!bestVoice) pickVoice(); const u = new SpeechSynthesisUtterance(t);
+  if (bestVoice) { u.voice = bestVoice; u.lang = bestVoice.lang; } else u.lang = 'en-US'; u.rate = rate || .95; u.pitch = 1; speechSynthesis.speak(u); } catch (e) {} }
 const voice = (t, queue, rate) => { if (voiceOn) speak(t, queue, rate); };
 function speakStop() { try { speechSynthesis.cancel(); } catch (e) {} }
 const UNITW = {ft:'feet', 'in.':'inches', cm:'centimeters', m:'meters', yd:'yards'};
@@ -226,7 +240,10 @@ function show() {
   const choicesText = st.type === 'choice' && Array.isArray(st.options) ? ' ' + (st.options.length === 2 ? `${st.options[0]}, or ${st.options[1]}?` : st.options.map(String).join('. ') + '.')
     : st.type === 'choice' && st.options === 'choices-left' ? ' ' + Object.keys(P.choices).filter(k => !R.mark[k]).map(k => `${k}: ${P.choices[k]}`).join('. ') + '.'
     : st.type === 'rate' ? ' ' + st.options.join('. ') + '.' : '';
-  const readAll = () => plainText(q + '. ' + text + choicesText);
+  /* don't read the choices if the question already says them ("Is that 16 feet or 16 square feet?") */
+  const norm = x => plainText(String(x)).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const qn = norm(q + ' ' + text), saysAll = Array.isArray(st.options) && st.options.every(o => qn.includes(norm(o)));
+  const readAll = () => plainText(q + '. ' + text + (saysAll ? '' : choicesText));
   if (st.say) { sayBtn.onclick = () => speak(st.say); voice(st.say); }
   else if (sayBtn) sayBtn.onclick = () => speak(readAll());
   els.ctl.innerHTML = '';
@@ -241,8 +258,8 @@ function show() {
     els.ctl.querySelector('form').onsubmit = e => { e.preventDefault(); if (inp.disabled) return; const v = inp.value.trim().toLowerCase(); if (!v) { fb('Type your answer first.', 'bad'); return; } const ok = [].concat(st.answer).some(a => String(a).toLowerCase() === v); answer(ok, inp, v); if (!ok) inp.select(); };
     inp.focus({preventScroll:true});
   } else if (st.type === 'build') btns([[st.button || 'Show me ➕', revealNext]]);
-  else if (st.type === 'trace') { view.trace = {on:[]}; draw(); fb(fmt(st.start || '👆 Tap a side to walk along it.'), 'note'); }
-  else if (st.type === 'tile') { const cs = cellsOf(fig); view.tile = {n:{}, count:0, y0:Math.min(...cs.map(c => c[1])), rows:false}; draw(); fb(fmt(st.start || '👆 Tap a square to count it.'), 'note'); }
+  else if (st.type === 'trace') { view.trace = {on:[]}; draw(); if (st.start) fb(fmt(st.start), 'note'); }   // the question already says what to tap: no second copy
+  else if (st.type === 'tile') { const cs = cellsOf(fig); view.tile = {n:{}, count:0, y0:Math.min(...cs.map(c => c[1])), rows:false}; draw(); if (st.start) fb(fmt(st.start), 'note'); }
   else if (st.type === 'rate') btns(st.options.map(o => [String(o), () => { hook('onRate', st, o); advance(); }]), 'rate');
   else if (st.type === 'cut') btns(st.cuts.map(c => [fig.cuts[c].label, () => pickCut(c)]));
   else if (st.type === 'end') endButtons();

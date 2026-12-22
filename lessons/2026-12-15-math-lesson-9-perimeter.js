@@ -111,7 +111,7 @@ registerLesson({
     figure: figure(RECT, '#86efac', rect([], '', ['?', '?', '?', '?'])),
     steps: [
       {type:'start', title:"3. Sam's rectangle ▭", text:'Sam\'s rectangle has two sides that are 14 meters long and two sides that are 5 meters wide. <b>Label</b> the sides and find the perimeter.'},
-      {type:'choice', q:'The <b>long</b> sides are 14 m. Which sides are long?', options:['Top and bottom','Left and right'], answer:'Top and bottom', log:'Top and bottom: 14 m',
+      {type:'choice', q:'The <b>long</b> sides are 14 m. Where are they: top and bottom, or left and right?', options:['Top and bottom','Left and right'], answer:'Top and bottom', log:'Top and bottom: 14 m',
         hint:'Look at the rectangle. Which sides are longer: the ones across, or the ones going up and down?'},
       {type:'choice', show:{labels:rect([], '', ['14 m', '?', '14 m', '?'])}, q:'The left and right sides are the short ones. How long are they?', options:['5 m','14 m'], answer:'5 m', log:'Left and right: 5 m',
         hint:'Width is the short side. The worksheet says the short sides are … meters wide.'},
