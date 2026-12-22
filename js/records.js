@@ -47,23 +47,39 @@ function exportCSV() {
 
 /* ---------- optional auto-save to a private GitHub repo ---------- */
 const b64 = s => btoa(unescape(encodeURIComponent(s)));
+/* records go on their own branch ('records'), never on main: the website is built from main, so saving a record
+   never changes or rebuilds the site. The branch is made from main the first time. */
+const BRANCH = 'records';
+const gh = (path, opt = {}) => fetch(`https://api.github.com/repos/${cfg.repo}${path ? '/' + path : ''}`, Object.assign({}, opt, {headers:{Authorization:'Bearer ' + cfg.token, Accept:'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28'}}));
+async function ensureBranch() {
+  if (cfg.branchOk === cfg.repo) return true;
+  let res = await gh(`git/ref/heads/${BRANCH}`);
+  if (res.status === 404) {
+    const repo = await gh(''); if (!repo.ok) { lastError = `GitHub said ${repo.status}${repo.status === 401 ? ' (token not accepted)' : repo.status === 404 ? ' (repo not found, or the token can\'t see it)' : ''}`; return false; }
+    const main = await gh(`git/ref/heads/${(await repo.json()).default_branch}`); if (!main.ok) { lastError = 'Could not read the main branch.'; return false; }
+    res = await gh('git/refs', {method:'POST', body:JSON.stringify({ref:`refs/heads/${BRANCH}`, sha:(await main.json()).object.sha})});
+  }
+  if (!res.ok) { lastError = `GitHub said ${res.status}${res.status === 401 ? ' (token not accepted)' : res.status === 403 ? ' (the token needs Contents: Read and write)' : ''}`; return false; }
+  cfg.branchOk = cfg.repo; store(CFG, cfg); return true;
+}
 async function sync() {
   if (syncing || !cfg.repo || !cfg.token) return;
   syncing = true; const done = new Set(cfg.synced || []);
   try {
+    if (!(await ensureBranch())) { syncing = false; return; }
     for (const r of recs.filter(x => !done.has(x.id))) {
       const path = `records/${r.at.slice(0, 10)}/${r.at.slice(11, 19).replace(/:/g, '')}-${r.kind}-${r.id}.json`;
-      const res = await fetch(`https://api.github.com/repos/${cfg.repo}/contents/${path}`, {method:'PUT',
-        headers:{Authorization:'Bearer ' + cfg.token, Accept:'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28'},
-        body:JSON.stringify({message:`record: ${r.kind} ${r.at.slice(0, 16)}`, content:b64(JSON.stringify(r, null, 1) + '\n')})});
+      const res = await gh(`contents/${path}`, {method:'PUT', body:JSON.stringify({message:`record: ${r.kind} ${r.at.slice(0, 16)}`, branch:BRANCH, content:b64(JSON.stringify(r, null, 1) + '\n')})});
       if (res.ok || res.status === 422) { done.add(r.id); cfg.synced = [...done]; store(CFG, cfg); lastError = ''; }
       else { lastError = `GitHub said ${res.status}${res.status === 401 ? ' (token not accepted)' : res.status === 404 ? ' (repo not found, or the token can\'t see it)' : ''}`; break; }
     }
   } catch (e) { lastError = 'Offline? Will try again next time.'; }
   syncing = false;
 }
-function setConfig(repo, token) { cfg.repo = (repo || '').trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, ''); if (token != null) cfg.token = token.trim(); store(CFG, cfg); return sync(); }
-const status = () => ({count:live().length, unsynced:cfg.repo ? recs.filter(r => !(cfg.synced || []).includes(r.id)).length : null, repo:cfg.repo || '', hasToken:!!cfg.token, lastError, syncing});
+/* the repo this site is served from (owner.github.io/repo), so the form can fill it in */
+const siteRepo = () => { const m = location.hostname.match(/^([^.]+)\.github\.io$/); const p = location.pathname.split('/').filter(Boolean)[0]; return m && p ? `${m[1]}/${p}` : ''; };
+function setConfig(repo, token) { delete cfg.branchOk; cfg.repo = (repo || '').trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, ''); if (token != null) cfg.token = token.trim(); store(CFG, cfg); return sync(); }
+const status = () => ({siteRepo:siteRepo(), branch:BRANCH, count:live().length, unsynced:cfg.repo ? recs.filter(r => !(cfg.synced || []).includes(r.id)).length : null, repo:cfg.repo || '', hasToken:!!cfg.token, lastError, syncing});
 function forget() { delete cfg.token; delete cfg.repo; store(CFG, cfg); }
 
 addEventListener('online', sync);

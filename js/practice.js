@@ -520,9 +520,9 @@ function recordsSection() {
     ${recent.length ? '<ul class="recs">' + recent.map(line).join('') + '</ul>' : ''}
     <p class="btnrow"><button class="big" id="dl-json">Download all (JSON)</button> <button class="big ghost" id="dl-csv">Download for a spreadsheet (CSV)</button></p>
     <h3>Auto-save to GitHub (optional)</h3>
-    <p class="fine">Saves every new record as its own small file in a <b>private</b> GitHub repository you own, so nothing is lost if this phone is reset, and Claude can read her history before writing the next lesson. The token is kept only on this device and is only sent to GitHub.
-    Make it at github.com → Settings → Developer settings → Fine-grained tokens: access to <b>only that one private repo</b>, permission <b>Contents: Read and write</b>.</p>
-    <form id="syncform" class="realtest"><label class="wide">Private repo (owner/name) <input name="repo" value="${HW.esc(st.repo)}" placeholder="you/homework-records"></label>
+    <p class="fine">Saves every new record as its own small file in a GitHub repository, on a separate <b>${HW.esc(st.branch)}</b> branch (the website is built from <b>main</b>, so saving never changes the site). Nothing is lost if this phone is reset, and Claude can read her history before writing the next lesson. The token is kept only on this device and is only sent to GitHub.
+    Make it at github.com → Settings → Developer settings → Fine-grained tokens: access to <b>only this repo</b>, permission <b>Contents: Read and write</b>.</p>
+    <form id="syncform" class="realtest"><label class="wide">Repo (owner/name) <input name="repo" value="${HW.esc(st.repo || st.siteRepo)}" placeholder="you/homework-helper"></label>
       <label class="wide">Token <input name="token" type="password" placeholder="${st.hasToken ? 'saved (leave blank to keep)' : 'github_pat_…'}" autocomplete="off"></label>
       <button class="big" type="submit">Save and sync</button> ${st.hasToken ? '<button class="big ghost" type="button" id="forget">Turn off</button>' : ''}</form>
     <p id="syncstatus">${st.repo ? (st.unsynced ? `${st.unsynced} record${st.unsynced > 1 ? 's' : ''} waiting to sync.` : 'All records synced ✅') + (st.lastError ? ' ' + HW.esc(st.lastError) : '') : 'Auto-save is off.'}</p></section>`;

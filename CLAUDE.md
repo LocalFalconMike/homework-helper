@@ -5,7 +5,7 @@ A static website (no build step) that turns a kid's homework into step-by-step i
 It has three parts:
 - **Lessons** (`lessons/`): one per homework, mirroring the worksheet so she can copy her work onto paper.
 - **Practice packs** (`practice/`): one per unit. Questions are generated fresh every time, skills are mixed, help fades as she improves, and only her first try counts. Each pack also has **check-ups**, which work like a test at home (calm, or timed with a clock), to tell a knowledge gap apart from test pressure.
-- **Records** (`js/records.js`): every homework attempt, practice session, check-up and real test score is saved as one flat JSON record. The grown-ups page (`#grown-ups`) shows them, can export them, and can auto-save them to a private GitHub repo.
+- **Records** (`js/records.js`): every homework attempt, practice session, check-up and real test score is saved as one flat JSON record. The grown-ups page (`#grown-ups`) shows them, can export them, and can auto-save them to the `records` branch of this repo.
 
 **Why it was rebuilt (December 2026):** she practised the Unit 5 practice test many times and got 22/24 at home, then 11/23 on the real test (same format, different numbers). She had memorised answers and tapped until things turned green, and the old steps always told her which operation to use ("3 × 4 = ?"). On the test she added the sides instead of multiplying for area, made adding slips, mixed up polygon and plane figure, and mixed up length and width. Everything below is designed to stop that from happening again.
 
@@ -13,7 +13,7 @@ It has three parts:
 
 The parent comes to a Claude session with photos or a PDF of today's homework (worksheet, practice test, study guide, answer key). Your job:
 
-0. **Look at how she's doing first.** If the parent has turned on auto-save, her records are in their private records repo (`records/YYYY-MM-DD/*.json`; ask which repo and attach it with add_repo). Otherwise ask them to tap **Download all (JSON)** on the grown-ups page and send the file. Look at check-ups, `sureButWrong`, mix-up `tags` and skills stuck at level 1, then aim the new lesson and pack at those.
+0. **Look at how she's doing first.** If the parent has turned on auto-save, her records are on the `records` branch of this repo (`git fetch origin records`, then read `records/YYYY-MM-DD/*.json`). Otherwise ask them to tap **Download all (JSON)** on the grown-ups page and send the file. Look at check-ups, `sureButWrong`, mix-up `tags` and skills stuck at level 1, then aim the new lesson and pack at those.
 1. Read every problem carefully. If an answer key is given, use it only to check your steps; **never show answers in the app**.
 2. Add a lesson file `lessons/YYYY-MM-DD-subject-short-name.js` (date the homework was sent home) and add its filename to `lessons/lessons.json`.
 2b. **Add or extend the unit's practice pack** (`practice/<unit>.js`, listed in `practice/packs.json`). Every new idea in the homework becomes a skill with a generator (new numbers every time) at three levels, plus `wrong` messages for the mistakes a kid would actually make. When a test date is announced, set the pack's `test` date; check-ups then mirror that test's format (`checkup.always`). A study guide or practice test is the best source for which skills the test will check.
@@ -53,7 +53,7 @@ These rules apply to every lesson and every pack. Each one fixes something that 
 
 ## Privacy
 
-The repo and site may be public. Never put the child's name, her teacher's or school's name, photos of the worksheet, or anything personal in this repo. Retype the problems instead. Use made-up names (Leo, Mia, Max…) in word problems. Her scores and records never go in this repo: they live on her device and, if the parent turns it on, in their own **private** records repo.
+The repo and site may be public. Never put the child's name, her teacher's or school's name, photos of the worksheet, or anything personal in this repo. Retype the problems instead. Use made-up names (Leo, Mia, Max…) in word problems. Her records live on her device and, if the parent turns on auto-save, on the **`records` branch of this repo** (the parent chose this in December 2026: it is a child's homework and nothing in it is private to them). The site is built from `main`, so records never touch the site. Never copy records onto `main`.
 
 ## Files
 
