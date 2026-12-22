@@ -56,6 +56,7 @@ registerLesson({
   id: '2026-12-10-math-unit-5-words',
   date: '2026-12-10',
   test: '2026-12-22',
+  done: true,   // the real test was taken 2026-12-22; daily practice for this unit is now in practice/area-perimeter.js
   links: [   // the teacher's optional review game (sent 2026-12-21, the night before the test)
     {tab:'Review game', title:'Area and perimeter Blooket 🎮', url:'https://play.blooket.com/play?hwId=6b22a3a0be579b25520aee57',
       text:'A fun review game from your teacher. Type just your first name if it asks.'}
