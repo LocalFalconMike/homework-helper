@@ -1,0 +1,138 @@
+{
+ "id": "mxzchsrgb9bw",
+ "at": "2026-12-22T23:38:49.180Z",
+ "device": "42zhmc",
+ "v": 1,
+ "kind": "practice",
+ "pack": "area-perimeter",
+ "packTitle": "Area and perimeter",
+ "day": "2026-12-22",
+ "minutes": 353.7,
+ "firstTry": 5,
+ "of": 11,
+ "tags": {
+  "added-for-area": 2,
+  "perimeter-for-area": 1,
+  "open-shape": 1,
+  "vocab": 1,
+  "add-slip": 1
+ },
+ "items": [
+  {
+   "skill": "add-sums",
+   "level": 2,
+   "firstTry": true,
+   "counted": true,
+   "misses": 0,
+   "help": false,
+   "again": false,
+   "remedy": null
+  },
+  {
+   "skill": "area-rows",
+   "level": 1,
+   "firstTry": false,
+   "counted": false,
+   "misses": 2,
+   "help": false,
+   "again": false,
+   "remedy": null
+  },
+  {
+   "skill": "shape-words",
+   "level": 1,
+   "firstTry": false,
+   "counted": true,
+   "misses": 1,
+   "help": false,
+   "again": false,
+   "remedy": null
+  },
+  {
+   "skill": "add-sums",
+   "level": 2,
+   "firstTry": true,
+   "counted": true,
+   "misses": 0,
+   "help": false,
+   "again": false,
+   "remedy": null
+  },
+  {
+   "skill": "area-rows",
+   "level": 1,
+   "firstTry": true,
+   "counted": true,
+   "misses": 0,
+   "help": false,
+   "again": false,
+   "remedy": null
+  },
+  {
+   "skill": "shape-words",
+   "level": 1,
+   "firstTry": false,
+   "counted": true,
+   "misses": 1,
+   "help": false,
+   "again": false,
+   "remedy": null
+  },
+  {
+   "skill": "add-sums",
+   "level": 3,
+   "firstTry": false,
+   "counted": false,
+   "misses": 1,
+   "help": false,
+   "again": false,
+   "remedy": null
+  },
+  {
+   "skill": "contrast",
+   "level": 1,
+   "firstTry": false,
+   "counted": true,
+   "misses": 1,
+   "help": false,
+   "again": false,
+   "remedy": "added-for-area"
+  },
+  {
+   "skill": "area-rows",
+   "level": 1,
+   "firstTry": false,
+   "counted": false,
+   "misses": 2,
+   "help": false,
+   "again": true,
+   "remedy": null
+  },
+  {
+   "skill": "area-rows",
+   "level": 1,
+   "firstTry": true,
+   "counted": true,
+   "misses": 0,
+   "help": false,
+   "again": true,
+   "remedy": null
+  },
+  {
+   "skill": "add-sums",
+   "level": 2,
+   "firstTry": true,
+   "counted": true,
+   "misses": 0,
+   "help": false,
+   "again": true,
+   "remedy": null
+  }
+ ],
+ "levels": {
+  "add-sums": 3,
+  "area-rows": 2,
+  "contrast": 1,
+  "shape-words": 2
+ }
+}
