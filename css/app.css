@@ -119,3 +119,5 @@ a.homeb{display:inline-flex;align-items:center;text-decoration:none}
 
 .ansrow{display:flex;gap:10px;align-items:stretch;max-width:420px;margin-bottom:12px}.ansrow .ans{flex:1;margin-bottom:0}.ansrow .helpb{flex:0 0 auto;max-width:150px;font:inherit;font-size:17px;font-weight:600;line-height:1.2;padding:4px 10px;border-radius:16px;border:3px dashed var(--acc);background:var(--panel);color:var(--acc)}
 @media(max-width:600px){.ansrow{margin-bottom:8px}}
+
+.topin{position:relative}.voice{position:absolute;top:0;right:0;font-size:24px;line-height:1;width:48px;height:44px;border-radius:12px;border:2px solid rgba(255,255,255,.6);background:rgba(255,255,255,.15);color:#fff;cursor:pointer}

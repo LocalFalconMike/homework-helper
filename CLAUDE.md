@@ -96,6 +96,8 @@ registerLesson({
 | `cut` | `q`, `cuts: ['v','h']`, `againQ` (asks her to cut the other way next) |
 | `end` | `title`, `text` |
 
+**Read-aloud is on by default** (the 🔊/🔇 button in the header mutes it; saved per device): every step reads its question and choices when it opens, every message box (praise, hints, worked examples) is read, and taps on squares and sides say the count ("1", "2", … "5 plus 5 makes 10"). Write questions so they sound right read aloud; emoji are skipped, × / = / unit abbreviations are spoken as words. To keep a message box quiet, call `fb(msg, cls, true)`.
+
 Any step can carry `say`: text the phone reads aloud (browser speech) when the step opens, with a **Hear it 🔊** button to replay it. Use it for spelling tests: `say` the word and a sentence, and put the sentence with a blank in `text` in case the sound is off.
 
 Also `tile` (`q`, `rows:true`, `done`; figure with squares): she taps every square, each gets the next number; with `rows`, after one full row she taps a row to add it all. `trace` (`q`, `values` one per side, `done`; figure with `sides`, which `H.poly` provides): she taps every side, which turns red, and the sum builds up. And `build` (`q`, `button`, `reveal:[{pieces, svg, labels, note}, …]`): each tap reveals the next part of the picture, for example the rows filling in or tick marks along a side. It is not scored. And `rate` (`q`, `options`): a no-right-answer pick (feelings, "how sure are you?"), reported to the `onRate` hook.

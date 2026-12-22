@@ -168,12 +168,27 @@ function drawSide() {
 }
 
 /* ---------- speech: `say` (spelling) and the read-aloud button ---------- */
-function speak(t) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = .85; speechSynthesis.speak(u); } catch (e) {} }
+/* Read-aloud is ON by default: every question (with its choices), every message box, and each square or side she taps.
+   The 🔊/🔇 button in the header mutes it, remembered on this device. speak(t, true) queues instead of interrupting. */
+let voiceOn = (() => { try { return localStorage.getItem('hw-voice') !== 'off'; } catch (e) { return true; } })();
+function speak(t, queue, rate) { try { if (!t) return; if (!queue) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = rate || .9; speechSynthesis.speak(u); } catch (e) {} }
+const voice = (t, queue, rate) => { if (voiceOn) speak(t, queue, rate); };
 function speakStop() { try { speechSynthesis.cancel(); } catch (e) {} }
-const plainText = h => { const d = document.createElement('div'); d.innerHTML = h; d.querySelectorAll('svg').forEach(x => x.remove()); return d.textContent.replace(/\s+/g, ' ').replace(/×/g, ' times ').replace(/ − /g, ' minus ').trim(); };
+const UNITW = {ft:'feet', 'in.':'inches', cm:'centimeters', m:'meters', yd:'yards'};
+const plainText = h => { const d = document.createElement('div'); d.innerHTML = h; d.querySelectorAll('svg').forEach(x => x.remove());
+  return d.textContent.replace(/\p{Extended_Pictographic}|\uFE0F|\u200D/gu, '').replace(/×/g, ' times ').replace(/ − /g, ' minus ').replace(/ = \?/g, ' equals what?').replace(/ = /g, ' equals ')
+    .replace(/_{2,}/g, ' blank ').replace(/(\d+) (ft|in\.|cm|m|yd)(?=[\s.,!?)]|$)/g, (m, n, u) => `${n} ${UNITW[u]}`).replace(/\s+/g, ' ').replace(/([.!?])\s*\.+/g, '$1').trim(); };
+function voiceButton() {
+  const b = document.getElementById('voice'); if (!b) return;
+  b.textContent = voiceOn ? '🔊' : '🔇'; b.setAttribute('aria-label', voiceOn ? 'Reading out loud is on. Tap to mute.' : 'Reading out loud is off. Tap to turn it on.');
+  b.onclick = () => { voiceOn = !voiceOn; try { localStorage.setItem('hw-voice', voiceOn ? 'on' : 'off'); } catch (e) {} voiceButton(); if (voiceOn) speak('Reading out loud is on.'); else speakStop(); };
+}
+voiceButton();
 
 /* ---------- steps ---------- */
-const fb = (m, c) => { els.fb.className = c || ''; els.fb.innerHTML = m || ''; };
+let showing = false, pendingFb = '';
+/* the message box: shown, and read out loud (while a step is opening it is queued after the question) */
+const fb = (m, c, silent) => { els.fb.className = c || ''; els.fb.innerHTML = m || ''; if (!m || silent) return; if (showing) pendingFb = plainText(m); else voice(plainText(m)); };
 const ctlInputs = () => els.ctl.querySelectorAll('button,input');
 const lock = () => ctlInputs().forEach(b => b.disabled = true);
 /* pause the controls for a moment after a miss, so she reads the message before trying again */
@@ -195,7 +210,7 @@ function choiceButtons(st, order) {
 }
 
 function show() {
-  const st = R.steps[R.i]; tries = 0; entry = ''; token++; shownAt = Date.now(); fb('');
+  const st = R.steps[R.i]; tries = 0; entry = ''; token++; shownAt = Date.now(); fb(''); showing = true; pendingFb = '';
   setFig(st.figure || P.figure || null);
   view = Object.assign({pieces:[], cuts:[], cut:null, nums:null, overlap:false, focus:null, extra:'', k:0}, st.show || {});
   if (st.type === 'cut') { if (st.prev) Object.assign(view, fig.cuts[st.prev].show); view.cuts = st.cuts; }
@@ -204,12 +219,16 @@ function show() {
   const plain = st.type === 'start' || st.type === 'end' || st.type === 'rate';
   const label = val(st.label) || (plain ? '' : `Step ${n}`);
   const q = fmt(val(st.q || st.title)), text = st.text ? fmt(val(st.text)) : '';
-  const readBtn = !st.say && P.read && !plain ? '<button class="say mini" type="button" aria-label="Read the question out loud">🔊 Read it</button>' : '';
+  const readBtn = !st.say && st.type !== 'end' ? '<button class="say mini" type="button" aria-label="Read the question out loud">🔊 Read it</button>' : '';
   els.q.innerHTML = (label || readBtn ? `<p class="step">${esc(label)}${readBtn}</p>` : '') + `<h2>${q}</h2>` + (text ? `<p class="txt">${text}</p>` : '') + (st.pic ? `<div class="pic" aria-hidden="true">${st.pic}</div>` : '')
     + (st.say ? '<button class="say" type="button">Hear it 🔊</button>' : '');
   const sayBtn = els.q.querySelector('.say');
-  if (st.say) { sayBtn.onclick = () => speak(st.say); speak(st.say); }
-  else if (sayBtn) sayBtn.onclick = () => speak(plainText(q + '. ' + text));
+  const choicesText = st.type === 'choice' && Array.isArray(st.options) ? ' ' + (st.options.length === 2 ? `${st.options[0]}, or ${st.options[1]}?` : st.options.map(String).join('. ') + '.')
+    : st.type === 'choice' && st.options === 'choices-left' ? ' ' + Object.keys(P.choices).filter(k => !R.mark[k]).map(k => `${k}: ${P.choices[k]}`).join('. ') + '.'
+    : st.type === 'rate' ? ' ' + st.options.join('. ') + '.' : '';
+  const readAll = () => plainText(q + '. ' + text + choicesText);
+  if (st.say) { sayBtn.onclick = () => speak(st.say); voice(st.say); }
+  else if (sayBtn) sayBtn.onclick = () => speak(readAll());
   els.ctl.innerHTML = '';
   if (st.type === 'start') btns([[st.button || "Let's go! 🚀", advance]]);
   else if (st.type === 'choice') choiceButtons(st);
@@ -235,6 +254,9 @@ function show() {
     else { const d = document.createElement('div'); d.className = 'opts helpbar'; d.appendChild(b); els.ctl.appendChild(d); }
   }
   hook('onShow', st);
+  showing = false;
+  if (!st.say) voice(st.type === 'end' ? plainText(q + '. ' + text) : readAll());
+  if (pendingFb) voice(pendingFb, true);
 }
 /* tile: she covers the shape herself, one square at a time, and each square gets the next number.
    With rows:true, once she has counted one whole row by hand, tapping an empty row adds the whole row at once
@@ -242,6 +264,7 @@ function show() {
 function tapCell(k) {
   const st = R.steps[R.i], t = view.tile; if (!t || st.type !== 'tile' || els.ctl.querySelector('.next')) return;
   if (t.n[k]) { fb('That square already has a number. Find one without a number! 👀', 'note'); return; }
+  const before = t.count;
   const cs = cellsOf(fig), [kx, ky] = k.split(',').map(Number);
   const row = cs.filter(c => c[1] === ky), rowEmpty = row.every(c => !t.n[c[0] + ',' + c[1]]);
   const fullRow = y => cs.filter(c => c[1] === y).every(c => t.n[c[0] + ',' + c[1]]);
@@ -249,9 +272,11 @@ function tapCell(k) {
   else t.n[k] = ++t.count;
   const ys = [...new Set(cs.map(c => c[1]))].sort((a, b) => a - b), done = ys.filter(fullRow).length, per = cs.filter(c => c[1] === ys[0]).length;
   draw();
-  if (t.count >= cs.length) { lock(); fb(fmt(st.done || `You counted all <b>${t.count}</b> squares! 🎉`), 'good'); hook('onTile', st, t); nextBtn(); return; }
-  if (st.rows && !t.rows && fullRow(ky)) { t.rows = true; fb(`Row ${ys.indexOf(ky) + 1} has <b>${row.length}</b> squares. Every row has the same number! Now tap an empty row to add the <b>whole row</b> at once. ➕`, 'good'); return; }
-  fb(st.rows && t.rows && done ? `<b>${done}</b> row${done > 1 ? 's' : ''} so far: ${Array(done).fill(per).join(' + ')}${(t.count - done * per) ? '' : ` = <b>${t.count}</b>`}` : `<b>${t.count}</b> counted so far.`, 'note');
+  voice(t.count - before > 1 ? `${before} plus ${t.count - before} makes ${t.count}` : String(t.count), false, 1.05);   // "1", "2", … or "5 plus 5 makes 10" for a whole row
+  const then = m => voice(plainText(m), true);   // after the number, the message
+  if (t.count >= cs.length) { lock(); const m = fmt(st.done || `You counted all <b>${t.count}</b> squares! 🎉`); fb(m, 'good', true); then(m); hook('onTile', st, t); nextBtn(); return; }
+  if (st.rows && !t.rows && fullRow(ky)) { t.rows = true; const m = `Row ${ys.indexOf(ky) + 1} has <b>${row.length}</b> squares. Every row has the same number! Now tap an empty row to add the <b>whole row</b> at once. ➕`; fb(m, 'good', true); then(m); return; }
+  fb(st.rows && t.rows && done ? `<b>${done}</b> row${done > 1 ? 's' : ''} so far: ${Array(done).fill(per).join(' + ')}${(t.count - done * per) ? '' : ` = <b>${t.count}</b>`}` : `<b>${t.count}</b> counted so far.`, 'note', true);
 }
 /* trace: she walks around the shape by tapping every side; each side turns red and its length joins the sum.
    A side can't be walked twice, and it isn't done until every side is red (so no side gets left out). */
@@ -260,8 +285,9 @@ function tapSide(i) {
   if (t.on.includes(i)) { fb('You already walked that side! Find one that isn\'t red yet. 👀', 'note'); return; }
   t.on.push(i); draw();
   const expr = t.on.map(j => st.values[j]).join(' + '), n = fig.sides.length;
-  if (t.on.length >= n) { lock(); fb(fmt(st.done || `You walked all <b>${n}</b> sides: ${expr}`), 'good'); nextBtn(); }
-  else fb(`${t.on.length} side${t.on.length > 1 ? 's' : ''} walked: ${expr}`, 'note');
+  voice(String(st.values[i]), false, 1.05);
+  if (t.on.length >= n) { lock(); const m = fmt(st.done || `You walked all <b>${n}</b> sides: ${expr}`); fb(m, 'good', true); voice(plainText(m), true); nextBtn(); }
+  else fb(`${t.on.length} side${t.on.length > 1 ? 's' : ''} walked: ${expr}`, 'note', true);
 }
 /* build: each tap reveals the next part of the picture ({pieces, svg, labels, note}); she watches the area get built */
 function revealNext() {
