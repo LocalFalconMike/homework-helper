@@ -22,7 +22,7 @@ const SEEDS = +process.env.SEEDS || 300;
   /* 1. every skill × level × seed generates valid steps */
   const gen = await page.evaluate(SEEDS => {
     const {PACKS, rand, H} = window.PRACTICE, problems = [];
-    const TYPES = new Set(['number', 'choice', 'word', 'build', 'start', 'end', 'rate']);
+    const TYPES = new Set(['number', 'choice', 'word', 'build', 'tile', 'trace', 'cut', 'start', 'end', 'rate']);
     const txt = v => typeof v === 'function' ? v() : v;
     function check(st, where, fig) {
       const f = st.figure || fig, bad = m => problems.push(`${where}: ${m} :: ${String(txt(st.q)).slice(0, 90)}`);
@@ -39,6 +39,12 @@ const SEEDS = +process.env.SEEDS || 300;
       }
       for (const k of Object.keys(st.wrong || {})) { if (String(k) === String(st.answer)) bad('wrong map has the answer ' + k); const w = st.wrong[k]; if (!w || !(typeof w === 'string' || w.say)) bad('wrong entry'); }
       if (st.type === 'build' && !(st.reveal && st.reveal.length)) bad('build without reveal');
+      if (st.type === 'tile' && !(f && f.area && f.area.length)) bad('tile needs a figure with squares');
+      if (st.type === 'trace' && !(f && f.sides && st.values && st.values.length === f.sides.length)) bad('trace needs sides and one value per side');
+      if (st.type === 'cut') { if (!(f && f.cuts)) bad('cut needs figure.cuts'); else for (const c of st.cuts) { if (!f.cuts[c]) bad('missing cut ' + c); else f.cuts[c].steps.forEach((x, j) => check(H.autoExplain(Object.assign({}, x)), where + ' cut ' + c + '.' + j, f)); } }
+      /* the stuck ladder: every question has a first hint, and a worked explanation for the third miss */
+      if (['number', 'choice'].includes(st.type) && !st.hint && !st.wrong) bad('no hint');
+      if (['number', 'choice'].includes(st.type) && !st.explain && !where.includes('help')) bad('no worked explanation (third miss)');
       if (f) {
         if (!f.viewBox || /NaN|undefined/.test(f.viewBox)) bad('viewBox ' + f.viewBox);
         for (const pc of (st.show && st.show.pieces) || []) if (!f.pieces[pc]) bad('missing piece ' + pc);
@@ -53,7 +59,7 @@ const SEEDS = +process.env.SEEDS || 300;
     }
     let n = 0;
     for (const p of Object.values(PACKS)) for (const sk of p.skills) for (let lv = 1; lv <= 3; lv++) for (let s = 1; s <= SEEDS; s++) {
-      let steps; try { steps = sk.gen(rand(s * 9973 + lv), lv, H); } catch (e) { problems.push(`${p.id}/${sk.id} L${lv} seed ${s}: THREW ${e.message}`); continue; }
+      let steps; try { steps = sk.gen(rand(s * 9973 + lv), lv, H).map(x => H.autoExplain(Object.assign({}, x))); } catch (e) { problems.push(`${p.id}/${sk.id} L${lv} seed ${s}: THREW ${e.message}`); continue; }
       n++;
       if (!steps.length || !steps.some(x => ['number', 'choice', 'word'].includes(x.type))) problems.push(`${sk.id} L${lv} seed ${s}: no answer step`);
       steps.forEach((st, i) => check(st, `${p.id}/${sk.id} L${lv} seed ${s} step ${i}`, null));
@@ -83,6 +89,27 @@ const SEEDS = +process.env.SEEDS || 300;
     console.log(`${end === 'end' ? 'ok  ' : 'FAIL'} ${label} (${n} moves)`); if (end !== 'end') fails++;
   }
 
+  /* 1b. tapping squares: each tap counts one square, a counted square can't be counted twice,
+     and after one full row, tapping an empty row adds the whole row */
+  const tile = await page.evaluate(() => {
+    const p = PRACTICE.PACKS['area-perimeter'], ses = {items:[{skill:'area-rows', level:1, seed:11}], order:[0]};
+    HW.play({id:'t', title:'t'}, {id:'t', title:'t', nosave:true, hideWork:true, steps:[...PRACTICE.genItem(p, ses, 0), {type:'end', title:'done'}]});
+    return HW.step().type;
+  });
+  const cells = await page.$$eval('#fig .tap', els => els.map(e => e.dataset.k));
+  const ys = [...new Set(cells.map(k => +k.split(',')[1]))].sort((a, b) => a - b), row0 = cells.filter(k => +k.split(',')[1] === ys[0]);
+  const tapK = k => page.click(`#fig .tap[data-k="${k}"]`);
+  await tapK(row0[0]); await tapK(row0[0]);
+  let n = await page.$$eval('#fig .tap.on', e => e.length);
+  const twiceOk = n === 1;
+  for (const k of row0.slice(1)) await tapK(k);
+  for (const y of ys.slice(1)) await tapK(cells.find(k => +k.split(',')[1] === y));
+  n = await page.$$eval('#fig .tap.on', e => e.length);
+  const next = await page.$('#ctl .next');
+  const tileOk = tile === 'tile' && twiceOk && n === cells.length && !!next;
+  console.log(`${tileOk ? 'ok  ' : 'FAIL'} tap each square: ${cells.length} squares, double tap ignored: ${twiceOk}, rows added after row 1, all counted: ${n === cells.length}`);
+  if (!tileOk) fails++;
+
   /* 2. two weeks of daily practice, some mistakes; a check-up and a test mode along the way */
   for (let day = 0; day < 14; day++) {
     await open('#practice/area-perimeter/go');
@@ -106,7 +133,18 @@ const SEEDS = +process.env.SEEDS || 300;
   console.log('  skills:', JSON.stringify(state.skills));
   console.log('  check-ups:', state.checkups.join(' | '));
   if (!state.kinds.practice || !state.kinds.checkup || !state.kinds.homework) { fails++; console.log('FAIL records missing'); }
-  if (!Object.values(state.skills).some(v => v.startsWith('M'))) { fails++; console.log('FAIL nothing mastered after two weeks'); }
+  if (!Object.values(state.skills).some(v => /^(M|L3)/.test(v))) { fails++; console.log('FAIL no skill reached level 3 in two weeks'); }
+  /* the level and mastery rules, step by step */
+  const rules = await page.evaluate(() => {
+    const {record} = PRACTICE, s = {level:1, streak:0, miss:0, hist:[], l3:[], mastered:false, reviews:0, last:null}, out = [];
+    record(s, 1, true); record(s, 1, true); out.push(s.level === 2);                 // 2 clean → up
+    record(s, 2, false); record(s, 2, false); out.push(s.level === 1);               // 2 misses → down
+    s.level = 3; s.streak = 0; record(s, 3, true); record(s, 3, true); record(s, 3, true); out.push(!s.mastered);   // 3 clean, same day → not yet
+    s.l3 = ['2000-01-01', '2000-01-01']; record(s, 3, true); out.push(s.mastered);               // on 2+ days → mastered
+    record(s, 3, false); out.push(!s.mastered && s.l3.length === 0);                 // a miss un-masters
+    return out;
+  });
+  console.log(`${rules.every(Boolean) ? 'ok  ' : 'FAIL'} level and mastery rules: ${rules.join(' ')}`); if (!rules.every(Boolean)) fails++;
 
   /* 4. the grown-ups page renders, with a real test typed in */
   await page.evaluate(() => HWRecords.add({kind:'real-test', pack:'area-perimeter', packTitle:'Area and perimeter', date:'2027-01-15', title:'Test', score:11, of:23}));

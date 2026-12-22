@@ -101,6 +101,7 @@ const hook = (name, ...a) => { if (typeof P[name] === 'function') return P[name]
 
 /* ---------- figure (each step can bring its own: step.figure, else problem.figure) ---------- */
 const piece = n => fig && fig.pieces && fig.pieces[n];
+const TILEC = ['blue', 'orange', 'green', 'pink', 'teal', 'yellow', 'red', 'purple'];
 const cellsOf = f => {
   if (f._cells) return f._cells;
   const seen = new Set(), out = [];
@@ -127,9 +128,12 @@ function draw() {
   const f = fig, U = f.unit;
   let s = f.pre || '';
   const ps = (view.pieces || []).map(piece).filter(Boolean), fp = view.focus && piece(view.focus);
+  const tl = view.tile;
   for (const [x, y] of cellsOf(f)) {
-    const hit = ps.filter(p => inP(p, x, y));
-    const fill = hit.length > 1 ? COLORS.purple : hit.length ? COLORS[hit[0].color] || hit[0].color : 'var(--cell)';
+    const hit = ps.filter(p => inP(p, x, y)), tn = tl && tl.n[x + ',' + y];
+    const fill = tl ? (tn ? COLORS[TILEC[(y - tl.y0) % TILEC.length]] : 'var(--cell)') : hit.length > 1 ? COLORS.purple : hit.length ? COLORS[hit[0].color] || hit[0].color : 'var(--cell)';
+    if (tl) { s += `<rect class="cell tap${tn ? ' on' : ''}" data-k="${x},${y}" x="${x * U + 1.5}" y="${y * U + 1.5}" width="${U - 3}" height="${U - 3}" rx="${U > 30 ? 5 : 3}" fill="${fill}"/>`
+      + (tn ? `<text class="cn" x="${x * U + U / 2}" y="${y * U + U / 2 + 6}" style="font-size:${U > 30 ? 18 : Math.round(U * .55)}px">${tn}</text>` : ''); continue; }
     const dim = fp && !inP(fp, x, y) ? ' dim' : '';
     s += f.dots ? `<circle class="cell${dim}" cx="${x * U + U / 2}" cy="${y * U + U / 2}" r="${U * .36}" fill="${fill}"/>`
       : `<rect class="cell${dim}" x="${x * U + 1.5}" y="${y * U + 1.5}" width="${U - 3}" height="${U - 3}" rx="${U > 30 ? 5 : 3}" fill="${fill}"/>`;
@@ -138,11 +142,16 @@ function draw() {
     if (t) s += `<text class="cn" x="${x * U + U / 2}" y="${y * U + U / 2 + 6}" style="font-size:${U > 30 ? 18 : Math.round(U * .55)}px${hit.length ? '' : ';fill:var(--ink)'}">${t}</text>`;
   }
   if (f.outline) s += `<path class="outline" d="${f.outline}"/>`;
+  if (view.trace && f.sides) f.sides.forEach(([x1, y1, x2, y2], i) => { const on = view.trace.on.includes(i);
+    s += (on ? `<line class="walked" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>` : `<line class="side" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`)
+      + `<line class="sidehit" data-i="${i}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; });
   s += view.extra || '';
   if (view.cut) s += `<line class="cutdone" ${f.cuts[view.cut].done}/>`;
   for (const c of view.cuts || []) s += `<g class="cut" data-cut="${c}" tabindex="0" role="button" aria-label="${esc(f.cuts[c].label)}"><line class="hitl" ${f.cuts[c].line}/><line class="dash" ${f.cuts[c].line}/></g>`;
   s += view.labels != null ? view.labels : (f.labels || '');
   els.fig.innerHTML = s;
+  if (tl) els.fig.querySelectorAll('.tap').forEach(c => { c.onclick = () => tapCell(c.dataset.k); });
+  if (view.trace) els.fig.querySelectorAll('.sidehit').forEach(l => { l.onclick = () => tapSide(+l.dataset.i); });
   els.fig.querySelectorAll('.cut').forEach(g => { g.onclick = () => pickCut(g.dataset.cut); g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickCut(g.dataset.cut); } }; });
 }
 /* {blue} → swatch + label, {#blue} → swatch only (for pieces of the current figure) */
@@ -213,12 +222,46 @@ function show() {
     els.ctl.querySelector('form').onsubmit = e => { e.preventDefault(); if (inp.disabled) return; const v = inp.value.trim().toLowerCase(); if (!v) { fb('Type your answer first.', 'bad'); return; } const ok = [].concat(st.answer).some(a => String(a).toLowerCase() === v); answer(ok, inp, v); if (!ok) inp.select(); };
     inp.focus({preventScroll:true});
   } else if (st.type === 'build') btns([[st.button || 'Show me ➕', revealNext]]);
+  else if (st.type === 'trace') { view.trace = {on:[]}; draw(); fb(fmt(st.start || '👆 Tap a side to walk along it.'), 'note'); }
+  else if (st.type === 'tile') { const cs = cellsOf(fig); view.tile = {n:{}, count:0, y0:Math.min(...cs.map(c => c[1])), rows:false}; draw(); fb(fmt(st.start || '👆 Tap a square to count it.'), 'note'); }
   else if (st.type === 'rate') btns(st.options.map(o => [String(o), () => { hook('onRate', st, o); advance(); }]), 'rate');
   else if (st.type === 'cut') btns(st.cuts.map(c => [fig.cuts[c].label, () => pickCut(c)]));
   else if (st.type === 'end') endButtons();
   if (innerWidth <= 600) { const top = (els.figcard && !els.figcard.hidden ? els.figcard : els.q.closest('.card')).getBoundingClientRect().top + scrollY - 6; scrollTo(0, Math.max(0, top)); }
-  if (st.help && !P.test) { const d = document.createElement('div'); d.className = 'opts helpbar'; const b = document.createElement('button'); b.className = 'helpb'; b.textContent = 'Break it down 🧩'; b.onclick = helpNow; d.appendChild(b); els.ctl.appendChild(d); }
+  if (st.help && !P.test) {
+    const b = document.createElement('button'); b.className = 'helpb'; b.textContent = 'Break it down 🧩'; b.onclick = helpNow;
+    const ans = $('ans');
+    if (ans) { const row = document.createElement('div'); row.className = 'ansrow'; ans.replaceWith(row); row.append(ans, b); }   // next to the answer box, so it's always on screen
+    else { const d = document.createElement('div'); d.className = 'opts helpbar'; d.appendChild(b); els.ctl.appendChild(d); }
+  }
   hook('onShow', st);
+}
+/* tile: she covers the shape herself, one square at a time, and each square gets the next number.
+   With rows:true, once she has counted one whole row by hand, tapping an empty row adds the whole row at once
+   (counting one by one grows into counting by rows: rows × squares in each row). */
+function tapCell(k) {
+  const st = R.steps[R.i], t = view.tile; if (!t || st.type !== 'tile' || els.ctl.querySelector('.next')) return;
+  if (t.n[k]) { fb('That square already has a number. Find one without a number! 👀', 'note'); return; }
+  const cs = cellsOf(fig), [kx, ky] = k.split(',').map(Number);
+  const row = cs.filter(c => c[1] === ky), rowEmpty = row.every(c => !t.n[c[0] + ',' + c[1]]);
+  const fullRow = y => cs.filter(c => c[1] === y).every(c => t.n[c[0] + ',' + c[1]]);
+  if (st.rows && t.rows && rowEmpty) { for (const [x] of row.sort((a, b) => a[0] - b[0])) t.n[x + ',' + ky] = ++t.count; t.rowTaps = (t.rowTaps || 0) + 1; }
+  else t.n[k] = ++t.count;
+  const ys = [...new Set(cs.map(c => c[1]))].sort((a, b) => a - b), done = ys.filter(fullRow).length, per = cs.filter(c => c[1] === ys[0]).length;
+  draw();
+  if (t.count >= cs.length) { lock(); fb(fmt(st.done || `You counted all <b>${t.count}</b> squares! 🎉`), 'good'); hook('onTile', st, t); nextBtn(); return; }
+  if (st.rows && !t.rows && fullRow(ky)) { t.rows = true; fb(`Row ${ys.indexOf(ky) + 1} has <b>${row.length}</b> squares. Every row has the same number! Now tap an empty row to add the <b>whole row</b> at once. ➕`, 'good'); return; }
+  fb(st.rows && t.rows && done ? `<b>${done}</b> row${done > 1 ? 's' : ''} so far: ${Array(done).fill(per).join(' + ')}${(t.count - done * per) ? '' : ` = <b>${t.count}</b>`}` : `<b>${t.count}</b> counted so far.`, 'note');
+}
+/* trace: she walks around the shape by tapping every side; each side turns red and its length joins the sum.
+   A side can't be walked twice, and it isn't done until every side is red (so no side gets left out). */
+function tapSide(i) {
+  const st = R.steps[R.i], t = view.trace; if (!t || st.type !== 'trace' || els.ctl.querySelector('.next')) return;
+  if (t.on.includes(i)) { fb('You already walked that side! Find one that isn\'t red yet. 👀', 'note'); return; }
+  t.on.push(i); draw();
+  const expr = t.on.map(j => st.values[j]).join(' + '), n = fig.sides.length;
+  if (t.on.length >= n) { lock(); fb(fmt(st.done || `You walked all <b>${n}</b> sides: ${expr}`), 'good'); nextBtn(); }
+  else fb(`${t.on.length} side${t.on.length > 1 ? 's' : ''} walked: ${expr}`, 'note');
 }
 /* build: each tap reveals the next part of the picture ({pieces, svg, labels, note}); she watches the area get built */
 function revealNext() {
@@ -242,7 +285,7 @@ function endButtons() {
   }
   if (P.endList) { btns(P.endList(R)); return; }
   if (!R.fin) { R.fin = true; save(); tabs.querySelector('a.on') && (tabs.querySelector('a.on').textContent += ' ✓'); }
-  const k = L.problems.indexOf(P), nx = L.problems.slice(k + 1).concat(L.problems.slice(0, k)).find(p => !(prog(L, p) || {}).fin);
+  const ps = L.problems || [], k = ps.indexOf(P), nx = ps.slice(k + 1).concat(ps.slice(0, k)).find(p => !(prog(L, p) || {}).fin);
   const list = [];
   if (nx) list.push([`Go to ${nx.tab || 'the next problem'} ➜`, () => go(L.id + '/' + nx.id)]);
   else list.push(['All done! Back home 🏠', () => go('')]);
@@ -289,11 +332,20 @@ function answer(ok, el, given) {
     const t = token; setTimeout(() => { if (t === token) helpNow(true); }, w ? 2600 : 1100);
     return;
   }
+  const reshuffle = st.type === 'choice' && Array.isArray(st.options) && st.options.length > 2 && !st.keepOrder;
+  /* third miss: never stuck. Practice shows a worked example (then she still types the answer herself, and a new
+     question of the same kind comes back later); homework asks for a grown-up instead of showing the answer */
+  if (tries >= 3) {
+    hook('onExplain', st);
+    fb(st.explain ? `Let's work it out together 💡 ${fmt(val(st.explain))}<br><b>Now you answer it.</b>` : `Not quite. ${fmt(st.hint2 || st.hint || '')}<br>Still stuck? Ask a grown-up to work this one out with you. 💛`, 'note');
+    if (st.count && fig) { view.nums = numbers(st.count); draw(); }
+    lockFor(2500, reshuffle ? () => choiceButtons(st, shuffle(st.options)) : null);
+    return;
+  }
   const two = tries >= 2 && st.hint2;
   const msg = w ? fmt(w.say) + (two ? ' ' + fmt(st.hint2) : '') : fmt(two ? st.hint2 : st.hint || '');
   fb('Not quite. ' + msg, 'bad');
   if (two && st.count && fig) { view.nums = numbers(st.count); draw(); }
-  const reshuffle = st.type === 'choice' && Array.isArray(st.options) && st.options.length > 2 && !st.keepOrder;
   lockFor(w || two ? 1800 : 1200, reshuffle ? () => choiceButtons(st, shuffle(st.options)) : null);
 }
 function applyPick(r, at, c) {
@@ -301,7 +353,7 @@ function applyPick(r, at, c) {
   r.picks.push({at, c});
   const left = st.cuts.filter(x => x !== c);
   const extra = left.length && st.againQ ? [{type:'cut', q:st.againQ, cuts:left, prev:c, figure:st.figure}] : [];
-  r.steps.splice(at + 1, 0, ...cut.steps, ...extra);
+  r.steps.splice(at + 1, 0, ...cut.steps.map(x => Object.assign({figure:st.figure, label:st.label, _item:st._item}, x)), ...extra);
 }
 /* help: smaller teaching steps slotted in before this step; the step is then asked again (q replaced by `after`) */
 function applyHelp(r, at) {
@@ -338,7 +390,7 @@ window.HW = {
   help: helpNow,
   solve() {
     const st = R.steps[R.i];
-    if (st.type === 'start' || st.type === 'build') return advance();
+    if (st.type === 'start' || st.type === 'build' || st.type === 'tile' || st.type === 'trace') return advance();
     if (st.type === 'cut') { pickCut(st.cuts[0]); return advance(); }
     if (st.type === 'end') return;
     if (st.type === 'rate') { hook('onRate', st, st.options[0]); return advance(); }

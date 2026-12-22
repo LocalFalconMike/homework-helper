@@ -43,8 +43,10 @@ function rand(seed) {
 const H = {};
 H.NAMES = ['Leo', 'Mia', 'Zoe', 'Sam', 'Lily', 'Max', 'Ben', 'Nora', 'Theo', 'Ruby'];
 H.UNITS = [
-  {many:'feet', ab:'ft', sq:'square feet'}, {many:'meters', ab:'m', sq:'square meters'}, {many:'inches', ab:'in.', sq:'square inches'},
-  {many:'centimeters', ab:'cm', sq:'square centimeters'}, {many:'yards', ab:'yd', sq:'square yards'}];
+  {one:'foot', many:'feet', ab:'ft', sq:'square feet', big:true}, {one:'meter', many:'meters', ab:'m', sq:'square meters', big:true}, {one:'inch', many:'inches', ab:'in.', sq:'square inches'},
+  {one:'centimeter', many:'centimeters', ab:'cm', sq:'square centimeters'}, {one:'yard', many:'yards', ab:'yd', sq:'square yards', big:true}];
+/* things that fit the unit: no inch-sized patios */
+H.thing = (r, u) => r.pick(u.big ? ['rug', 'garden', 'patio', 'sandbox', 'playroom floor', 'deck', 'classroom rug'] : ['sticker', 'card', 'photo', 'notebook cover', 'tile', 'drawing', 'bookmark']);
 const ROWC = ['blue', 'orange', 'green', 'pink', 'teal', 'yellow', 'red', 'purple', 'blue', 'orange'];
 const unitPx = (c, h) => Math.max(20, Math.min(44, Math.floor(Math.min(300 / c, 190 / h))));
 H.sides = (W, Hh, t = {}) => (t.top ? `<text class="lb" x="${W / 2}" y="-14">${t.top}</text>` : '')
@@ -77,7 +79,7 @@ H.ticks = (f, which) => {
 };
 /* any polygon (points in px, clockwise) with one label per side. walk(walked, sum, texts) gives the labels for a step:
    walked sides in red and the running sum in the middle */
-H.poly = (pts, texts, mid, color = '#fde68a') => {
+H.poly = (pts, texts, mid, color = '#fde68a', at = []) => {   /* at[i]: where along side i its label sits (0 to 1, default the middle) */
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0;
   const path = 'M' + pts.map(p => p.join(' ')).join('L') + 'Z';
@@ -87,13 +89,14 @@ H.poly = (pts, texts, mid, color = '#fde68a') => {
     pts.forEach((a, i) => {
       const b = pts[(i + 1) % pts.length], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), t = (tx || texts)[i];
       if (!t) return;
-      const nx = dy / len, ny = -dx / len, x = (a[0] + b[0]) / 2 + nx * 16, y = (a[1] + b[1]) / 2 + ny * 16 + 6 + (ny < -.5 ? -4 : ny > .5 ? 6 : 0);
+      const t0 = at[i] ?? .5, nx = dy / len, ny = -dx / len, x = a[0] + dx * t0 + nx * 16, y = a[1] + dy * t0 + ny * 16 + 6 + (ny < -.5 ? -4 : ny > .5 ? 6 : 0);
       s += `<text class="lb" x="${x.toFixed(1)}" y="${y.toFixed(1)}" style="text-anchor:${nx > .4 ? 'start' : nx < -.4 ? 'end' : 'middle'}">${t}</text>`;
     });
     if (sum !== '' && sum != null) s += `<text class="lt" x="${mid[0]}" y="${mid[1] + 9}">${sum}</text>`;
     return s;
   };
-  const figure = {unit:20, viewBox:`${x0 - 80} ${y0 - 44} ${w + 160} ${h + 88}`, area:[], pieces:{}, pre:`<path d="${path}" fill="${color}" opacity=".5"/>`, outline:path, labels:walk()};
+  const sides = pts.map((a, i) => { const b = pts[(i + 1) % pts.length]; return [a[0], a[1], b[0], b[1]]; });
+  const figure = {unit:20, viewBox:`${x0 - 80} ${y0 - 44} ${w + 160} ${h + 88}`, area:[], pieces:{}, pre:`<path d="${path}" fill="${color}" opacity=".5"/>`, outline:path, labels:walk(), sides};
   return {figure, walk, n:pts.length};
 };
 H.rectPts = (c, h) => { const U = unitPx(c, h); return [[0, 0], [c * U, 0], [c * U, h * U], [0, h * U]]; };
@@ -106,11 +109,33 @@ H.addHint = (a, b) => {
   if (a < 10 && b < 10) { const x = Math.max(a, b), y = Math.min(a, b);
     return x + y > 10 ? `Make a ten! ${x} + ${10 - x} = 10. Then add the ${y - (10 - x)} left over.` : x + y === 10 ? `${a} and ${b} are friends of 10!` : `Start at ${x} and count up ${y} more.`; }
   if (a < 10 || b < 10) { const big = Math.max(a, b), small = Math.min(a, b), k = 10 - big % 10;
-    return big % 10 + small >= 10 ? `Make a ten! ${big} + ${k} = ${big + k}. Then add the ${small - k} left over.` : `Just add the ones: ${big % 10} + ${small}. The tens stay the same.`; }
+    return big % 10 + small === 10 ? `${big % 10} and ${small} make a ten! So you jump to the next ten.` : big % 10 + small > 10 ? `Make a ten! ${big} + ${k} = ${big + k}. Then add the ${small - k} left over.` : `Just add the ones: ${big % 10} + ${small}. The tens stay the same.`; }
   return `Add the tens: ${a - a % 10} + ${b - b % 10}. Then the ones: ${a % 10} + ${b % 10}. Then put them together.`;
 };
 H.timesHint = (a, c) => a === 1 ? 'Just one row.' : a === 2 ? `Double ${c}: ${c} + ${c}.` : a === 3 ? `Double ${c}, then add one more ${c}.` : a === 4 ? `Double ${c}, then double that.`
   : a === 5 ? `Count by 5s, ${c} times: 5, 10, 15, …` : `5 rows of ${c}, and ${a - 5} more row${a > 6 ? 's' : ''} of ${c}. Then add them.`;
+/* worked explanations for the third miss: they show HOW, then she types the answer herself */
+H.addExplain = (a, b) => {
+  const t = a + b, x = Math.max(a, b), y = Math.min(a, b);
+  if (a % 10 === 0 || b % 10 === 0) return `${a} + ${b}: put the tens together and keep the ones. That makes <b>${t}</b>.`;
+  if (x < 10) return x + y > 10 ? `${x} + ${10 - x} = 10, and ${y - (10 - x)} more makes <b>${t}</b>.` : `Start at ${x} and count up ${y}: ${Array.from({length:y}, (_, i) => x + i + 1).join(', ')}. That's <b>${t}</b>.`;
+  if (y < 10) { const k = 10 - x % 10; return x % 10 + y >= 10 ? `${x} + ${k} = ${x + k}, and ${y - k} more makes <b>${t}</b>.` : `Ones: ${x % 10} + ${y} = ${x % 10 + y}. The tens stay, so it's <b>${t}</b>.`; }
+  return `Tens: ${a - a % 10} + ${b - b % 10} = ${a - a % 10 + b - b % 10}. Ones: ${a % 10} + ${b % 10} = ${a % 10 + b % 10}. Together: <b>${t}</b>.`;
+};
+H.timesExplain = (h, c) => `${h} row${h > 1 ? 's' : ''} of ${c}: count by ${c}s, one row at a time: ${Array.from({length:h}, (_, i) => c * (i + 1)).join(', ')}. That's <b>${h * c}</b>.`;
+H.areaExplain = (h, c) => `Area counts the squares inside. There are ${h} rows with ${c} squares in each row. ` + H.timesExplain(h, c);
+H.perimExplain = (c, h) => `Perimeter adds all 4 sides: ${c} + ${h} + ${c} + ${h}. Doubles first: ${c} + ${c} = ${2 * c} and ${h} + ${h} = ${2 * h}. Then ${2 * c} + ${2 * h} = <b>${2 * c + 2 * h}</b>.`;
+H.sumExplain = list => { let run = 0; return `Add every side, one at a time: ${list.map(v => (run += v)).join(', ')}. All together: <b>${run}</b>.`; };
+/* a step with no explanation gets one worked out from its question ("a + b = ?", "a × b = ?") when possible */
+H.autoExplain = st => {
+  if (st.explain || !['number', 'choice'].includes(st.type)) return st;
+  const q = String(typeof st.q === 'function' ? '' : st.q || '').replace(/<[^>]+>/g, '');
+  let m;
+  if ((m = q.match(/(\d+) \+ (\d+) = \?/))) st.explain = H.addExplain(+m[1], +m[2]);
+  else if ((m = q.match(/(\d+) × (\d+) = \?/))) st.explain = H.timesExplain(+m[1], +m[2]);
+  if (st.help) st.help = st.help.map(x => H.autoExplain(Object.assign({}, x)));
+  return st;
+};
 const N = (q, answer, hint, extra) => Object.assign({type:'number', q, answer, hint}, extra || {});
 /* break an addition into smaller steps (make a ten, or tens then ones); null when it is already one small step */
 H.addHelp = (a, b) => {
@@ -119,7 +144,8 @@ H.addHelp = (a, b) => {
     if (x + y <= 10) return null;
     return [N(`Make a ten! ${x} + ${k} = ?`, 10, `${x} and ${k} are friends of 10.`), N(`${y} take away ${k} leaves ${y - k}. Now 10 + ${y - k} = ?`, 10 + y - k, '10 and some more ones.')]; }
   if (a < 10 || b < 10) { const big = Math.max(a, b), small = Math.min(a, b), k = 10 - big % 10;
-    if (big % 10 + small >= 10) return [N(`Make a ten! ${big} + ${k} = ?`, big + k, `${big % 10} and ${k} make 10, so you jump to the next ten.`), N(`${small} take away ${k} leaves ${small - k}. Now ${big + k} + ${small - k} = ?`, big + small, 'Just add the ones.')];
+    if (big % 10 + small === 10) return null;
+    if (big % 10 + small > 10) return [N(`Make a ten! ${big} + ${k} = ?`, big + k, `${big % 10} and ${k} make 10, so you jump to the next ten.`), N(`${small} take away ${k} leaves ${small - k}. Now ${big + k} + ${small - k} = ?`, big + small, 'Just add the ones.')];
     return [N(`Ones first: ${big % 10} + ${small} = ?`, big % 10 + small, H.addHint(big % 10, small)), N(`The tens stay. ${big - big % 10} + ${big % 10 + small} = ?`, big + small, 'Tens and ones together.')]; }
   const A = a - a % 10, B = b - b % 10, o = a % 10 + b % 10;
   return [N(`Tens first: ${A} + ${B} = ?`, A + B, 'Count by 10s.'), N(`Now the ones: ${a % 10} + ${b % 10} = ?`, o, H.addHint(a % 10, b % 10)), N(`Put them together: ${A + B} + ${o} = ?`, a + b, H.addHint(A + B, o))];
@@ -144,7 +170,8 @@ H.wrong = (answer, list) => { const o = {}; for (const [v, tag, say] of list) if
 /* "The area is 12 …" → square feet or feet? */
 H.unitStep = (kind, u, value) => ({type:'choice', q:`The ${kind} is ${value} …`, options:kind === 'area' ? [u.sq, u.many] : [u.many, u.sq], answer:kind === 'area' ? u.sq : u.many,
   wrong:kind === 'area' ? {[u.many]:{tag:'unit-area', say:`Area counts <b>squares</b>, so we say <b>square</b> ${u.many}.`}} : {[u.sq]:{tag:'unit-perimeter', say:`Perimeter is a length around the edge, not squares. So it's just ${u.many}.`}},
-  hint:'Area counts squares. Perimeter measures a line around the edge.'});
+  hint:'Area counts squares. Perimeter measures a line around the edge.',
+  explain:kind === 'area' ? `Area counts squares, so we say <b>${u.sq}</b>.` : `Perimeter is the length of the edge (a line, not squares), so we say <b>${u.many}</b>.`});
 H.choice = (r, q, right, wrongs, extra) => Object.assign({type:'choice', q, options:r.shuffle([right, ...wrongs.map(w => Array.isArray(w) ? w[0] : w)]), answer:right,
   wrong:Object.fromEntries(wrongs.filter(Array.isArray).map(([o, tag, say]) => [o, {tag, say}]))}, extra || {});
 
@@ -156,6 +183,9 @@ const MAX_EXTRA = 4;   // extra questions a session may add after misses (a new 
 
 function newSession(pack, pd) {
   const r = rand(Date.now() % 2147483646 + 1), first = !pd.log.length;
+  /* questions left unfinished in an earlier session come back as "redo" skills */
+  const old = pd.session;
+  if (old && old.day !== today()) for (const it of old.items) if (!it.done) { const sk = pack.skills.find(x => x.id === it.skill); if (sk && !sk.hidden) { const s = skillDB(pd, sk); s.redo = true; s.redoDay = old.day; } }
   const cand = pack.skills.filter(sk => unlocked(pd, sk)), score = {}, count = {};
   cand.forEach((sk, i) => {
     const s = pd.skills[sk.id];
@@ -163,6 +193,7 @@ function newSession(pack, pd) {
     else if (s.mastered) score[sk.id] = due(s) ? 3.2 : .2;
     else score[sk.id] = 4 + s.hist.slice(-5).filter(h => !h[2]).length * .8 + Math.min(daysSince(s.last), 3) * .3;
     if (s && s.boost) score[sk.id] += 2;            // missed on a check-up: practise it soon
+    if (s && s.redo) score[sk.id] += 1.5;           // missed, needed help, or left unfinished on an earlier day: comes back (see below)
     score[sk.id] += r() * .8;
   });
   const items = [], fresh = new Set(), maxNew = first ? 3 : 2;
@@ -175,6 +206,16 @@ function newSession(pack, pd) {
     items.push({skill:sk.id, level, seed:r.int(1, 2147483646), miss:0, help:false, done:false});
     if (!started(pd, sk.id)) fresh.add(sk.id);
     budget -= COST[level]; score[sk.id] -= 2.2; count[sk.id] = (count[sk.id] || 0) + 1; prev = sk.id;
+  }
+  /* up to 3 redo skills (oldest first) always get a place, so nothing missed is forgotten, but redo can't crowd out everything else */
+  const redo = cand.filter(sk => pd.skills[sk.id] && pd.skills[sk.id].redo).sort((a, b) => (pd.skills[a.id].redoDay || '').localeCompare(pd.skills[b.id].redoDay || '')).slice(0, 3);
+  for (const sk of redo) if (!items.some(i => i.skill === sk.id)) items.splice(Math.min(items.length, 1 + r.int(0, items.length)), 0, {skill:sk.id, level:pd.skills[sk.id].level, seed:r.int(1, 2147483646), miss:0, help:false, done:false});
+  /* and there is always room to start one new skill when one is ready, so she keeps moving forward */
+  const ready = cand.filter(sk => !started(pd, sk.id));
+  if (ready.length && !items.some(i => !started(pd, i.skill))) {
+    const sk = ready[0], at = items.map((it, k) => [it, k]).reverse().find(([it]) => !(pd.skills[it.skill] && pd.skills[it.skill].redo) && items.filter(x => x.skill === it.skill).length > 1);
+    const item = {skill:sk.id, level:sk.start || 1, seed:r.int(1, 2147483646), miss:0, help:false, done:false};
+    if (at) items.splice(at[1], 1, item); else items.splice(Math.min(items.length, 2), 0, item);
   }
   for (const id of new Set(items.map(i => i.skill))) if (pd.skills[id] && pd.skills[id].boost) pd.skills[id].boost--;
   return {day:today(), items, order:items.map((_, i) => i), extras:0, remedied:{}, started:Date.now(), done:false, ups:[], tags:{}};
@@ -200,7 +241,7 @@ const ANSWER = new Set(['number', 'choice', 'word']);
 const textOf = t => typeof t === 'function' ? t() : t || '';
 function genItem(pack, ses, idx, labelFn) {
   const it = ses.items[idx], sk = pack.skills.find(s => s.id === it.skill);
-  const steps = sk.gen(rand(it.seed), it.level, H).map(s => Object.assign({}, s));
+  const steps = sk.gen(rand(it.seed), it.level, H).map(s => H.autoExplain(Object.assign({}, s)));
   const label = labelFn || (() => `Question ${ses.order.indexOf(idx) + 1} of ${ses.order.length}`);
   steps.forEach(s => { s._item = idx; if (!s.label) s.label = label; });
   for (let k = steps.length - 1; k >= 0; k--) if (ANSWER.has(steps[k].type)) { steps[k]._end = true; break; }
@@ -236,6 +277,7 @@ function play(pack) {
         insertItem(pack, ses, R, {skill:rem, level:1, seed:(it.seed * 31 + tag.length) % 2147483646 + 1, remedy:tag, note:'💡 Let\'s look at that a new way.'}, st._item); }
       saveDB(); },
     onHelp(st) { const it = ses.items[st._item]; if (it) { it.help = true; saveDB(); } },
+    onExplain(st) { const it = ses.items[st._item]; if (it) { it.help = true; it.explained = true; saveDB(); } },
     onRight(st, first, R) { curR = R; if (st._end) finishItem(pack, pd, ses, st._item, R); },
     onShow(st) { if (st.type === 'end' && !ses.done) finishSession(pack, pd, ses); },
     endList:() => [['Back home 🏠', () => HW.go('')], ['Show a grown-up 📊', () => HW.go('grown-ups')]]};
@@ -248,6 +290,8 @@ function finishItem(pack, pd, ses, idx, R) {
   it.done = true; it.clean = it.level === 1 ? it.miss <= 1 : !it.miss && !it.help; const clean = it.clean;
   const sk = pack.skills.find(s => s.id === it.skill), s = skillDB(pd, sk), before = {level:s.level, mastered:s.mastered};
   if (!it.remedy) record(s, it.level, clean);
+  /* loop back: anything missed or helped comes back on a later day until she gets it clean then */
+  if (!it.remedy) { if (it.miss || it.help) { s.redo = true; s.redoDay = today(); } else if (s.redo && s.redoDay !== today()) { s.redo = false; ses.fixed = (ses.fixed || []).concat(sk.name); } }
   if (s.level > before.level) ses.ups.push({name:sk.name, text:`moved up to <b>${['', 'step by step', 'with a little help', 'on your own'][s.level]}</b>`});
   if (s.mastered && !before.mastered) ses.ups.push({name:sk.name, text:'<b>mastered</b> ⭐'});
   if (s.level !== before.level) for (const j of ses.order) { const f = ses.items[j];   // later questions follow the new level
@@ -256,8 +300,8 @@ function finishItem(pack, pd, ses, idx, R) {
   if (!clean && !it.remedy && ses.extras < MAX_EXTRA) {
     ses.extras++;
     const pos = ses.order.indexOf(idx), next = ses.order.slice(pos + 1).find(j => !ses.items[j].done);
-    insertItem(pack, ses, R, {skill:it.skill, level:Math.max(1, Math.min(s.level, it.level - 1)), seed:(it.seed * 7919) % 2147483646 + 1, again:true,
-      note:'One more like the one you missed, with new numbers.'}, next != null ? next : idx);
+    insertItem(pack, ses, R, {skill:it.skill, level:it.explained ? 1 : Math.max(1, Math.min(s.level, it.level - 1)), seed:(it.seed * 7919) % 2147483646 + 1, again:true,
+      note:it.explained ? 'Let\'s try one like that again, step by step, with new numbers.' : 'One more like the one you missed, with new numbers.'}, next != null ? next : idx);
   }
   saveDB();
 }
@@ -282,6 +326,9 @@ function summary(pack, ses) {
   if (ses.ups.length) s += '<br>' + ses.ups.map(u => `⭐ ${HW.esc(u.name)}: ${u.text}`).join('<br>');
   const tips = Object.keys(ses.tags).map(t => pack.tags[t] && pack.tags[t].kid).filter(Boolean);
   if (tips.length) s += '<br><br><b>Remember:</b><br>' + [...new Set(tips)].slice(0, 3).map(t => '👉 ' + t).join('<br>');
+  if (ses.fixed && ses.fixed.length) s += `<br><br>🎯 You fixed one from before: <b>${[...new Set(ses.fixed)].map(HW.esc).join(', ')}</b>!`;
+  const back = [...new Set(ses.items.filter(i => i.done && !i.remedy && (i.miss || i.help)).map(i => (pack.skills.find(x => x.id === i.skill) || {}).name))];
+  if (back.length) s += `<br><br>🔁 Coming back next time, so you can nail it: <b>${back.map(HW.esc).join(', ')}</b>.`;
   return s + '<br><br>Come back tomorrow! Practising on different days helps your brain keep it. 🧠';
 }
 
@@ -445,7 +492,7 @@ HW.activity('grown-ups', () => {
         <button class="big" type="submit">Save score</button></form>
       <h3>Skills</h3><div class="skills">`
       + p.skills.filter(sk => !sk.hidden).map(sk => { const s = pd.skills[sk.id], [st, c] = STATUS(s), last = s ? s.hist.slice(-10) : [];
-        return `<div class="sk"><div class="skt"><b>${HW.esc(sk.name)}</b><span class="pill ${c}">${st}</span></div><small>${HW.esc(sk.parent)}</small>${last.length ? `<div class="sk2">First try, last ${last.length}: <b>${last.filter(h => h[2]).length} right</b> <span class="dots">${last.map(h => h[2] ? '●' : '○').join('')}</span> · ${ago(s.last)}</div>` : ''}</div>`; }).join('')
+        return `<div class="sk"><div class="skt"><b>${HW.esc(sk.name)}</b><span class="pill ${c}">${st}${s && s.redo ? ' · 🔁 redo next time' : ''}</span></div><small>${HW.esc(sk.parent)}</small>${last.length ? `<div class="sk2">First try, last ${last.length}: <b>${last.filter(h => h[2]).length} right</b> <span class="dots">${last.map(h => h[2] ? '●' : '○').join('')}</span> · ${ago(s.last)}</div>` : ''}</div>`; }).join('')
       + '</div>';
     const tags = Object.entries(pd.tags).filter(([t]) => p.tags[t]).sort((a, b) => b[1].n - a[1].n);
     html += '<h3>Mix-ups we caught</h3>' + (tags.length ? '<ul class="mix">' + tags.map(([t, v]) => `<li><b>${HW.esc(p.tags[t].name)}</b>: ${v.n} time${v.n > 1 ? 's' : ''} (last ${ago(v.last)})<br><small>Try at home: ${HW.esc(p.tags[t].tip)}</small></li>`).join('') + '</ul>' : '<p>None yet.</p>')

@@ -36,21 +36,21 @@ const tags = {
 };
 
 const ctx = r => { const u = r.pick(H.UNITS); return {u, name:r.pick(H.NAMES)}; };
-const AREA_THINGS = ['rug', 'garden', 'poster', 'patio', 'table top', 'sandbox', 'playroom floor', 'blanket'];
+const big = (ans, list) => list.filter(([, tag]) => tag !== 'regroup' || ans >= 20);
 /* the likely wrong answers for area and for perimeter of a c × h rectangle */
-const areaWrong = (c, h) => H.wrong(c * h, [
+const areaWrong = (c, h) => H.wrong(c * h, big(c * h, [
   [c + h, 'added-for-area', 'You added two sides. Area isn\'t adding sides. It counts the squares that cover the inside. 🟦'],
   [2 * c + 2 * h, 'perimeter-for-area', 'That\'s the perimeter, the distance AROUND! Area counts the squares inside. 🟦'],
   [c * h + c, 'times-slip', 'Close! That\'s one row too many. Check how many rows there are.'],
   [c * h - c, 'times-slip', 'Close! That\'s one row too few. Check how many rows there are.'],
   [c * h + 1, 'add-slip', 'So close! Check your counting or adding.'], [c * h - 1, 'add-slip', 'So close! Check your counting or adding.'],
-  [c * h + 10, 'regroup', 'Check your tens.'], [c * h - 10, 'regroup', 'Check your tens. Did the ones make a new ten?']]);
-const perimWrong = (c, h) => H.wrong(2 * c + 2 * h, [
+  [c * h + 10, 'regroup', 'Check your tens.'], [c * h - 10, 'regroup', 'Check your tens. Did the ones make a new ten?']]));
+const perimWrong = (c, h) => H.wrong(2 * c + 2 * h, big(2 * c + 2 * h, [
   [c * h, 'area-for-perimeter', 'That\'s the area, the squares inside! Perimeter walks AROUND the edge, so add the sides. 🚶'],
   [c + h, 'two-sides-only', 'You added 2 sides. A rectangle has 4! The sides across from each other match.'],
   [2 * c + h, 'missed-side', 'You walked 3 sides. Did you add ALL 4?'], [c + 2 * h, 'missed-side', 'You walked 3 sides. Did you add ALL 4?'],
   [2 * c + 2 * h + 1, 'add-slip', 'So close! Check your adding.'], [2 * c + 2 * h - 1, 'add-slip', 'So close! Check your adding.'],
-  [2 * c + 2 * h - 10, 'regroup', 'Check your tens. Did the ones make a new ten?'], [2 * c + 2 * h + 10, 'regroup', 'Check your tens.']]);
+  [2 * c + 2 * h - 10, 'regroup', 'Check your tens. Did the ones make a new ten?'], [2 * c + 2 * h + 10, 'regroup', 'Check your tens.']]));
 /* the perimeter of a rectangle broken into doubles, like her worksheet: (14 + 14) + (5 + 5) */
 const perimHelp = (c, h, walk, fig) => [
   {type:'number', figure:fig, show:{labels:walk([0, 2], `${c} + ${c}`)}, q:`Top and bottom: ${c} + ${c} = ?`, answer:2 * c, hint:`${c} + ${c} is a double.`, hint2:H.addHint(c, c)},
@@ -58,7 +58,7 @@ const perimHelp = (c, h, walk, fig) => [
   {type:'number', figure:fig, show:{labels:walk([0, 1, 2, 3], `${2 * c} + ${2 * h}`)}, q:`All 4 sides: ${2 * c} + ${2 * h} = ?`, answer:2 * c + 2 * h, hint:H.addHint(2 * c, 2 * h)}];
 const why = (r, extra) => H.choice(r, 'Why do we <b>multiply</b> to find the area of a rectangle?', 'Every row has the same number of squares',
   [['Because we add up the sides', 'added-for-area', 'Adding the sides walks around the edge. That\'s perimeter, not area.'], 'Because a rectangle has 4 sides'],
-  Object.assign({hint:'Look at the rows of squares. What is the same about every row?', yes:'Same number in every row, so rows × squares in each row is a fast way to count them all!'}, extra || {}));
+  Object.assign({hint:'Look at the rows of squares. What is the same about every row?', explain:'Every row has the same number of squares. So instead of counting one by one, we count by rows: rows × squares in each row.', yes:'Same number in every row, so rows × squares in each row is a fast way to count them all!'}, extra || {}));
 
 /* ---------- picture helpers for shapes ---------- */
 const svg = body => `<svg viewBox="0 0 260 120" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
@@ -142,16 +142,16 @@ registerPack({
       const g = H.grid(c, h), rows = k => Array.from({length:k}, (_, i) => 'r' + (i + 1));
       const total = {type:'number', figure:g, q:lv === 1 ? `So the area is ${rowsWord(h)} of ${c}. ${h} × ${c} = ?` : 'What is the <b>area</b> of this rectangle?',
         text:lv === 1 ? 'Not sure? Tap <b>Break it down</b>.' : 'Each square is 1 square unit.', answer:c * h, wrong:areaWrong(c, h), help:H.multHelp(h, c, g),
-        after:{q:`So ${rowsWord(h)} of ${c} squares. Area = ?`, text:''}, hint:H.timesHint(h, c)};
+        after:{q:`So ${rowsWord(h)} of ${c} squares. Area = ?`, text:''}, hint:H.timesHint(h, c), explain:H.areaExplain(h, c)};
       if (lv === 1) return [
-        {type:'build', figure:g, q:'Let\'s build the area one row at a time! 🧱', text:'Tap to fill in each row.', button:'Fill the next row ➕',
-          reveal:rows(h).map((_, i) => ({pieces:rows(i + 1), note:`${rowsWord(i + 1)}: ${Array(i + 1).fill(c).join(' + ')}`}))},
-        {type:'number', figure:g, show:{pieces:rows(h)}, q:'How many squares are in <b>each row</b>?', answer:c, hint:'Put your finger on one row and count across.', hint2:'I numbered one row for you! 👀', count:{how:'row', piece:'all'}, wrong:H.wrong(c, [[h, 'length-width', 'That\'s how many ROWS there are. How many squares go across in one row?']])},
-        {type:'number', figure:g, show:{pieces:rows(h)}, q:'How many <b>rows</b> are there?', answer:h, hint:'Count the rows from top to bottom.', hint2:'I numbered the rows for you! 👀', count:{how:'col', piece:'all'}, wrong:H.wrong(h, [[c, 'length-width', 'That\'s how many squares are in one row. How many rows go down?']])},
+        {type:'tile', figure:g, rows:true, q:'Area means: how many squares cover the inside? Let\'s count them! 👆', text:'Tap each square in the top row to count it.',
+          done:`All the squares are counted! Look how it grew: ${Array(h).fill(c).join(' + ')}.`},
+        {type:'number', figure:g, show:{pieces:rows(h)}, q:'How many squares are in <b>each row</b>?', answer:c, hint:'Put your finger on one row and count across.', hint2:'I numbered one row for you! 👀', count:{how:'row', piece:'all'}, wrong:H.wrong(c, [[h, 'length-width', 'That\'s how many ROWS there are. How many squares go across in one row?']]), explain:`Count across the top row: ${Array.from({length:c}, (_, i) => i + 1).join(', ')}. There are <b>${c}</b>.`},
+        {type:'number', figure:g, show:{pieces:rows(h)}, q:'How many <b>rows</b> are there?', answer:h, hint:'Count the rows from top to bottom.', hint2:'I numbered the rows for you! 👀', count:{how:'col', piece:'all'}, wrong:H.wrong(h, [[c, 'length-width', 'That\'s how many squares are in one row. How many rows go down?']]), explain:`Count the rows going down: ${Array.from({length:h}, (_, i) => i + 1).join(', ')}. There are <b>${h}</b>.`},
         Object.assign(total, {show:{pieces:rows(h)}}), why(r, {figure:g, show:{pieces:rows(h)}})];
       if (lv === 2) return [
-        {type:'number', figure:g, q:'How many squares are in <b>each row</b>?', answer:c, hint:'Count across one row.', hint2:'I numbered one row for you! 👀', count:{how:'row', piece:'all'}},
-        {type:'number', figure:g, q:'How many <b>rows</b>?', answer:h, hint:'Count from top to bottom.', hint2:'I numbered the rows for you! 👀', count:{how:'col', piece:'all'}},
+        {type:'number', figure:g, q:'How many squares are in <b>each row</b>?', answer:c, hint:'Count across one row.', hint2:'I numbered one row for you! 👀', count:{how:'row', piece:'all'}, explain:`Count across one row: ${Array.from({length:c}, (_, i) => i + 1).join(', ')}. There are <b>${c}</b>.`},
+        {type:'number', figure:g, q:'How many <b>rows</b>?', answer:h, hint:'Count from top to bottom.', hint2:'I numbered the rows for you! 👀', count:{how:'col', piece:'all'}, explain:`Count the rows going down: ${Array.from({length:h}, (_, i) => i + 1).join(', ')}. There are <b>${h}</b>.`},
         total];
       return [total, H.unitStep('area', {many:'units', sq:'square units'}, c * h)];
     }},
@@ -163,15 +163,17 @@ registerPack({
       const c = lv === 1 ? r.int(3, 6) : r.int(3, 8), h = lv === 1 ? r.int(2, 4) : r.int(2, Math.min(c, 6)), A = c * h, P = 2 * c + 2 * h;
       const g = H.grid(c, h), pts = H.rectPts(c, h), L = [`${c}`, `${h}`, `${c}`, `${h}`];
       const rp = H.poly(pts, L, [pts[2][0] / 2, pts[2][1] / 2]), walk = (w, sum) => rp.walk(w, sum, L);
-      const rows = Array.from({length:h}, (_, i) => 'r' + (i + 1)), gw = Object.assign({}, g, {labels:walk([])});
-      const per = {type:'number', figure:gw, show:{labels:walk([0, 1, 2, 3], '')}, q:'<b>Perimeter</b>: walk around the red edge. 🚶 Add the 4 sides: ' + `${c} + ${h} + ${c} + ${h} = ?`, answer:P,
-        hint:`Doubles: ${c} + ${c}, and ${h} + ${h}. Then add.`, help:perimHelp(c, h, walk, gw), after:{q:`So the perimeter, all the way around, is ?`}, wrong:perimWrong(c, h)};
-      const area = {type:'number', figure:gw, show:{pieces:rows, labels:walk([])}, q:`<b>Area</b>: count the squares INSIDE, row by row. ${rowsWord(h)} of ${c} = ?`, answer:A,
-        hint:H.timesHint(h, c), help:H.multHelp(h, c, gw), after:{q:`So the squares inside make ?`}, wrong:areaWrong(c, h)};
+      const rows = Array.from({length:h}, (_, i) => 'r' + (i + 1)), gw = Object.assign({}, g, {labels:walk([]), sides:rp.figure.sides});
+      const trace = {type:'trace', figure:gw, show:{pieces:[], labels:walk([])}, values:[c, h, c, h], q:'<b>Perimeter</b> is the edge. Walk all the way around: tap each side as you go. 🚶', done:`You walked all 4 sides: ${c} + ${h} + ${c} + ${h}.`};
+      const per = {type:'number', figure:gw, show:{labels:walk([0, 1, 2, 3], '')}, q:lv === 1 ? `Add the 4 sides you walked: ${c} + ${h} + ${c} + ${h} = ?` : 'What is the <b>perimeter</b> of this rectangle?', answer:P,
+        hint:lv === 1 ? `Doubles: ${c} + ${c}, and ${h} + ${h}. Then add.` : 'Perimeter: walk around the edge and add every side.', help:perimHelp(c, h, walk, gw), after:{q:`So the perimeter, all the way around, is ?`}, wrong:perimWrong(c, h), explain:H.perimExplain(c, h)};
+      const area = {type:'number', figure:gw, show:{pieces:lv === 1 ? rows : [], labels:walk([])}, q:lv === 1 ? `<b>Area</b>: count the squares INSIDE, row by row. ${rowsWord(h)} of ${c} = ?` : 'What is the <b>area</b> of this rectangle?', answer:A,
+        hint:lv === 1 ? H.timesHint(h, c) : 'Area: count the squares inside, row by row.', help:H.multHelp(h, c, gw), after:{q:`So the squares inside make ?`}, wrong:areaWrong(c, h), explain:H.areaExplain(h, c)};
       const pick = {type:'choice', figure:gw, show:{pieces:rows, labels:walk([0, 1, 2, 3])}, q:'Same rectangle, two different numbers! Which one is the <b>area</b>?', options:r.shuffle([String(A), String(P)]), answer:String(A),
-        wrong:{[String(P)]:{tag:'perimeter-for-area', say:'That number came from walking around the red edge. That\'s the perimeter. Area is the squares inside.'}}, hint:'Area counts the squares inside. Perimeter is the red edge.'};
-      if (A === P) return [per, area, H.choice(r, 'This time area and perimeter are the same number! Are they still different things?', 'Yes: one counts squares inside, one measures the edge', ['No, they are the same thing'], {figure:gw})];
-      if (lv === 1) return [per, area, pick, H.choice(r, 'Why are the two numbers different?', 'Perimeter measures the edge; area counts the squares inside', [['One of them must be wrong', 'mixed-which', 'Both are right! They measure different things: the edge, and the inside.'], 'Because we added wrong'], {figure:gw, show:{pieces:rows, labels:walk([0, 1, 2, 3])}})];
+        wrong:{[String(P)]:{tag:'perimeter-for-area', say:'That number came from walking around the red edge. That\'s the perimeter. Area is the squares inside.'}}, hint:'Area counts the squares inside. Perimeter is the red edge.',
+        explain:`Walking the edge gave ${P}: that's the perimeter. Counting the squares inside gave ${A}: that's the <b>area</b>.`};
+      if (A === P) return [...(lv === 1 ? [trace] : []), per, area, H.choice(r, 'This time area and perimeter are the same number! Are they still different things?', 'Yes: one counts squares inside, one measures the edge', [['No, they are the same thing', 'mixed-which', 'Same number, but different things: one is squares inside, one is the length of the edge.']], {figure:gw, hint:'Did we get one number by walking the edge, and the other by counting squares?', explain:'Perimeter is the length of the edge. Area is how many squares cover the inside. This time they happen to be the same number, but they are still different things.'})];
+      if (lv === 1) return [trace, per, area, pick, H.choice(r, 'Why are the two numbers different?', 'Perimeter measures the edge; area counts the squares inside', [['One of them must be wrong', 'mixed-which', 'Both are right! They measure different things: the edge, and the inside.'], 'Because we added wrong'], {figure:gw, show:{pieces:rows, labels:walk([0, 1, 2, 3])}, explain:'They measure different things: perimeter is the length of the edge, area is how many squares cover the inside. So they are different numbers.'})];
       return r.chance(.5) ? [area, per, pick] : [per, area, pick];
     }},
 
@@ -181,20 +183,21 @@ registerPack({
       const [kind, line, because] = r.pick(SCENES), {u, name} = ctx(r), c = r.int(3, 9), h = r.int(2, Math.min(c, 7));
       const pick = {type:'choice', q:line(name) + ' Is that <b>area</b> or <b>perimeter</b>?', options:['Area', 'Perimeter'], answer:kind === 'area' ? 'Area' : 'Perimeter',
         wrong:kind === 'area' ? {Perimeter:{tag:'mixed-which', say:`Does it go around the edge, or cover the inside? Here ${because}.`}} : {Area:{tag:'mixed-which', say:`Does it cover the inside, or go around the edge? Here ${because}.`}},
-        hint:'Covers the inside → area. Goes around the edge → perimeter.', yes:kind === 'area' ? `Yes: ${because}, so it is area.` : `Yes: ${because}, so it is perimeter.`};
+        hint:'Covers the inside → area. Goes around the edge → perimeter.', yes:kind === 'area' ? `Yes: ${because}, so it is area.` : `Yes: ${because}, so it is perimeter.`,
+        explain:`Ask: does it cover the inside, or go around the edge? Here ${because}, so it is <b>${kind}</b>.`};
       const how = H.choice(r, `So what do we do with the sides, ${c} ${u.ab} and ${h} ${u.ab}?`, kind === 'area' ? 'Multiply: rows × squares in each row' : 'Add up all 4 sides',
         [kind === 'area' ? ['Add up all 4 sides', 'added-for-area', 'Adding all the sides is the perimeter. We want the squares inside.'] : ['Multiply: rows × squares in each row', 'area-for-perimeter', 'Multiplying counts the squares inside. We want the distance around.']],
-        {hint:'Area counts squares by rows. Perimeter adds every side.'});
+        {hint:'Area counts squares by rows. Perimeter adds every side.', explain:kind === 'area' ? 'Area counts the squares inside, row by row, so we multiply: rows × squares in each row.' : 'Perimeter goes around the edge, so we add up every side.'});
       if (lv === 1) return [pick, how];
       const pf = H.plain(c, h, {top:`${c} ${u.ab}`, left:`${h} ${u.ab}`});
       if (lv === 2) { const right = kind === 'area' ? `${h} × ${c}` : `${c} + ${h} + ${c} + ${h}`;
         return [Object.assign(pick, {figure:pf}), H.choice(r, 'Which number sentence finds it?', right,
-          kind === 'area' ? [[`${c} + ${h} + ${c} + ${h}`, 'perimeter-for-area', 'Adding all the sides is the perimeter.'], [`${c} + ${h}`, 'added-for-area', 'Area isn\'t adding sides.']] : [[`${h} × ${c}`, 'area-for-perimeter', 'Multiplying finds the squares inside (area).'], [`${c} + ${h}`, 'two-sides-only', 'That only adds 2 of the 4 sides.']], {figure:pf, hint:'Area: rows × squares in each row. Perimeter: add all 4 sides.'})]; }
+          kind === 'area' ? [[`${c} + ${h} + ${c} + ${h}`, 'perimeter-for-area', 'Adding all the sides is the perimeter.'], [`${c} + ${h}`, 'added-for-area', 'Area isn\'t adding sides.']] : [[`${h} × ${c}`, 'area-for-perimeter', 'Multiplying finds the squares inside (area).'], [`${c} + ${h}`, 'two-sides-only', 'That only adds 2 of the 4 sides.']], {figure:pf, hint:'Area: rows × squares in each row. Perimeter: add all 4 sides.', explain:kind === 'area' ? `Area multiplies: ${h} rows × ${c} squares in each row.` : 'Perimeter adds all 4 sides: top, right, bottom, left.'})]; }
       const rp = H.poly(H.rectPts(c, h), [`${c} ${u.ab}`, `${h} ${u.ab}`, '', ''], [H.rectPts(c, h)[2][0] / 2, H.rectPts(c, h)[2][1] / 2], '#99f6e4');
       const g = H.grid(c, h, {top:`${c} ${u.ab}`, left:`${h} ${u.ab}`});
       const solve = kind === 'area'
-        ? {type:'number', figure:pf, q:'Now find it! What is the <b>area</b>?', answer:c * h, wrong:areaWrong(c, h), help:H.multHelp(h, c, g), after:{q:`So the area of ${h} rows of ${c} is ?`}, hint:H.timesHint(h, c)}
-        : {type:'number', figure:rp.figure, q:'Now find it! What is the <b>perimeter</b>?', answer:2 * c + 2 * h, wrong:perimWrong(c, h), help:perimHelp(c, h, rp.walk, rp.figure), after:{q:'So all 4 sides together make ?'}, hint:'A rectangle has 4 sides. The sides across from each other match.'};
+        ? {type:'number', figure:pf, q:'Now find it! What is the <b>area</b>?', answer:c * h, wrong:areaWrong(c, h), help:H.multHelp(h, c, g), after:{q:`So the area of ${h} rows of ${c} is ?`}, hint:H.timesHint(h, c), explain:H.areaExplain(h, c)}
+        : {type:'number', figure:rp.figure, q:'Now find it! What is the <b>perimeter</b>?', answer:2 * c + 2 * h, wrong:perimWrong(c, h), help:perimHelp(c, h, (w, sm) => rp.walk(w, sm, [`${c} ${u.ab}`, `${h} ${u.ab}`, `${c} ${u.ab}`, `${h} ${u.ab}`]), rp.figure), after:{q:'So all 4 sides together make ?'}, hint:'A rectangle has 4 sides. The sides across from each other match.', explain:H.perimExplain(c, h)};
       return [Object.assign(pick, {figure:pf}), solve, H.unitStep(kind, u, kind === 'area' ? c * h : 2 * c + 2 * h)];
     }},
 
@@ -207,16 +210,17 @@ registerPack({
       const rp = H.poly(pts, [L[0], L[1], '', ''], mid, '#fde68a'), walk = (w, s) => rp.walk(w, s, L);
       const f = rp.figure;
       if (lv === 1) return [
-        H.choice(r, 'What is <b>perimeter</b>?', 'The distance all the way around the edge', [['The squares that cover the inside', 'mixed-which', 'That\'s area. Perimeter goes AROUND.']], {figure:f}),
-        {type:'number', figure:f, q:'Only 2 sides have numbers. How long is the <b>bottom</b> side?', answer:c, hint:'In a rectangle, the sides across from each other are the same length. Look at the top.', wrong:H.wrong(c, [[h, 'length-width', 'The bottom is across from the TOP side. Which number is on top?']])},
-        {type:'number', figure:f, show:{labels:rp.walk([], '', [L[0], L[1], L[2], ''])}, q:'How long is the <b>left</b> side?', answer:h, hint:'The left side is across from the right side.', wrong:H.wrong(h, [[c, 'length-width', 'The left side is across from the RIGHT side. Which number is on the right?']])},
+        H.choice(r, 'What is <b>perimeter</b>?', 'The distance all the way around the edge', [['The squares that cover the inside', 'mixed-which', 'That\'s area. Perimeter goes AROUND.']], {figure:f, hint:'Peri-METER: think of measuring around the edge, like a fence.', explain:'<b>Perimeter</b> is the distance all the way around the edge. The squares inside are the area.'}),
+        {type:'number', figure:f, q:'Only 2 sides have numbers. How long is the <b>bottom</b> side?', answer:c, hint:'In a rectangle, the sides across from each other are the same length. Look at the top.', wrong:H.wrong(c, [[h, 'length-width', 'The bottom is across from the TOP side. Which number is on top?']]), explain:`The bottom is across from the top, and those match. The top is ${c}, so the bottom is <b>${c}</b> too.`},
+        {type:'number', figure:f, show:{labels:rp.walk([], '', [L[0], L[1], L[2], ''])}, q:'How long is the <b>left</b> side?', answer:h, hint:'The left side is across from the right side.', wrong:H.wrong(h, [[c, 'length-width', 'The left side is across from the RIGHT side. Which number is on the right?']]), explain:`The left side is across from the right side, and those match. The right side is ${h}, so the left side is <b>${h}</b> too.`},
+        {type:'trace', figure:f, show:{labels:walk([])}, values:[c, h, c, h], q:'Now walk all the way around! 🚶 Tap each side as you go.', done:`You walked all 4 sides: ${c} + ${h} + ${c} + ${h}. Now let's add them.`},
         {type:'number', figure:f, show:{labels:walk([0, 1], `${c} + ${h}`)}, q:`Walk around! 🚶 Top, then down the right: ${c} + ${h} = ?`, answer:c + h, hint:H.addHint(c, h)},
         {type:'number', figure:f, show:{labels:walk([0, 1, 2], `${c + h} + ${c}`)}, q:`${c + h} so far. Walk along the bottom: ${c + h} + ${c} = ?`, answer:2 * c + h, hint:H.addHint(c + h, c), help:H.addHelp(c + h, c), after:{q:`So ${c + h} + ${c} = ?`}},
         {type:'number', figure:f, show:{labels:walk([0, 1, 2, 3], `${2 * c + h} + ${h}`)}, q:`${2 * c + h} so far. Walk up the left side: ${2 * c + h} + ${h} = ?`, answer:P, hint:H.addHint(2 * c + h, h), help:H.addHelp(2 * c + h, h), after:{q:`So ${2 * c + h} + ${h} = ?`}},
         Object.assign(H.unitStep('perimeter', u, P), {figure:f, show:{labels:walk([0, 1, 2, 3], P)}})];
-      const total = {type:'number', figure:f, q:'What is the <b>perimeter</b> of this rectangle?', answer:P, wrong:perimWrong(c, h), help:perimHelp(c, h, walk, f), after:{q:'So all 4 sides together make ?'}, hint:'A rectangle has 4 sides. The sides across from each other match.'};
+      const total = {type:'number', figure:f, q:'What is the <b>perimeter</b> of this rectangle?', answer:P, wrong:perimWrong(c, h), help:perimHelp(c, h, walk, f), after:{q:'So all 4 sides together make ?'}, hint:'A rectangle has 4 sides. The sides across from each other match.', explain:H.perimExplain(c, h)};
       if (lv === 2) return [H.choice(r, 'Which number sentence finds the <b>perimeter</b>?', `${c} + ${h} + ${c} + ${h}`,
-        [[`${c} × ${h}`, 'area-for-perimeter', 'Multiplying finds the squares inside (area). Perimeter goes around.'], [`${c} + ${h}`, 'two-sides-only', 'That only adds 2 of the 4 sides.'], [`${c} + ${h} + ${c}`, 'missed-side', 'That adds 3 sides. A rectangle has 4.']], {figure:f, hint:'Perimeter adds every side. How many sides does a rectangle have?'}), total, H.unitStep('perimeter', u, P)];
+        [[`${c} × ${h}`, 'area-for-perimeter', 'Multiplying finds the squares inside (area). Perimeter goes around.'], [`${c} + ${h}`, 'two-sides-only', 'That only adds 2 of the 4 sides.'], [`${c} + ${h} + ${c}`, 'missed-side', 'That adds 3 sides. A rectangle has 4.']], {figure:f, hint:'Perimeter adds every side. How many sides does a rectangle have?', explain:'Perimeter adds all 4 sides: top, right, bottom and left. The two numbers each show up twice.'}), total, H.unitStep('perimeter', u, P)];
       return [total, H.unitStep('perimeter', u, P)];
     }},
 
@@ -225,35 +229,39 @@ registerPack({
     gen(r, lv) {
       const {u} = ctx(r), a = r.int(3, 9), b = r.int(2, a - 1), tall = r.chance(.5), sq = lv > 1 && r.chance(.15);
       const c = sq ? a : tall ? b : a, h = sq ? a : tall ? a : b, f = H.plain(Math.min(c, 9), Math.min(h, 7), {top:`${c} ${u.ab}`, left:`${h} ${u.ab}`, fill:'#c4b5fd'});
-      if (sq) return [{type:'number', figure:f, q:`This is a <b>square</b>. All its sides are ${a} ${u.ab}. What is its <b>width</b>?`, answer:a, hint:'In a square, every side is the same length, so length and width are the same.'}];
+      if (sq) return [{type:'number', figure:f, q:`This is a <b>square</b>. All its sides are ${a} ${u.many}. What is its <b>width</b>?`, answer:a, hint:'In a square, every side is the same length, so length and width are the same.', explain:`Every side of a square is ${a}, so the length and the width are both <b>${a}</b>.`}];
       const askLen = lv === 1 || r.chance(.5), right = askLen ? a : b, other = askLen ? b : a;
       const q = {type:'choice', figure:f, q:`Which number is the <b>${askLen ? 'length' : 'width'}</b>${tall ? ' of this tall rectangle' : ''}?`, options:r.shuffle([`${a} ${u.ab}`, `${b} ${u.ab}`]), answer:`${right} ${u.ab}`,
         wrong:{[`${other} ${u.ab}`]:{tag:'length-width', say:askLen ? 'Length is the LONGER side, even when the rectangle stands up tall. Which number is bigger?' : 'Width is the SHORTER side, even when the rectangle stands up tall. Which number is smaller?'}},
-        hint:'Length = longer side. Width = shorter side.', yes:tall ? 'Turning the rectangle doesn\'t change which side is longer!' : ''};
-      if (lv === 1) return [q, {type:'choice', figure:f, q:`So the <b>${askLen ? 'width' : 'length'}</b> is …`, options:r.shuffle([`${a} ${u.ab}`, `${b} ${u.ab}`]), answer:`${other} ${u.ab}`, hint:'The other side!'}];
-      if (lv === 3 && r.chance(.4)) return [q, H.choice(r, 'Is the length always the side along the <b>bottom</b>?', 'No, it is the longer side wherever it is', [['Yes, always the bottom', 'length-width', 'Turn a book on its side: its long side is still the length!']], {figure:f})];
+        hint:'Length = longer side. Width = shorter side.', yes:tall ? 'Turning the rectangle doesn\'t change which side is longer!' : '',
+        explain:`Compare the two numbers: ${a} is longer than ${b}. The longer side (${a}) is the length and the shorter side (${b}) is the width, whichever way the rectangle is turned.`};
+      if (lv === 1) return [q, {type:'choice', figure:f, q:`So the <b>${askLen ? 'width' : 'length'}</b> is …`, options:r.shuffle([`${a} ${u.ab}`, `${b} ${u.ab}`]), answer:`${other} ${u.ab}`, hint:'The other side!', explain:`The ${askLen ? 'width' : 'length'} is the other side: <b>${other} ${u.ab}</b>.`}];
+      if (lv === 3 && r.chance(.4)) return [q, H.choice(r, 'Is the length always the side along the <b>bottom</b>?', 'No, it is the longer side wherever it is', [['Yes, always the bottom', 'length-width', 'Turn a book on its side: its long side is still the length!']], {figure:f, explain:'The length is the LONGER side, wherever it is: bottom, top or standing up tall.'})];
       return [q];
     }},
 
   /* 5. Area from side lengths only: mark the units, see the rows */
   { id:'area-sides', name:'Area from the side lengths', parent:'Finds area when only the side lengths are given (no squares drawn): sees that a 5 ft side fits 5 squares, so area = rows × squares in each row.', start:1, needs:{'area-rows':2},
     gen(r, lv) {
-      const {u} = ctx(r), thing = r.pick(AREA_THINGS), c = lv === 1 ? r.int(3, 6) : r.int(3, lv === 2 ? 9 : 10), h = lv === 1 ? r.int(2, 4) : r.int(2, Math.min(c, lv === 2 ? 6 : 8));
+      const {u} = ctx(r), thing = H.thing(r, u), c = lv === 1 ? r.int(3, 6) : r.int(3, lv === 2 ? 9 : 10), h = lv === 1 ? r.int(2, 4) : r.int(2, Math.min(c, lv === 2 ? 6 : 8));
       const t = {top:`${c} ${u.ab}`, left:`${h} ${u.ab}`}, pf = H.plain(c, h, t), g = H.grid(c, h, t);
       const total = {type:'number', figure:pf, q:lv === 3 ? `What is the <b>area</b> of the ${thing}?` : `So the area is ${h} × ${c} = ?`, answer:c * h, wrong:areaWrong(c, h), help:H.multHelp(h, c, g),
-        after:{q:`So ${rowsWord(h)} of ${c} squares. Area = ?`}, hint:lv === 3 ? 'Imagine the squares inside: how many in each row, and how many rows?' : H.timesHint(h, c)};
+        after:{q:`So ${rowsWord(h)} of ${c} squares. Area = ?`}, hint:lv === 3 ? 'Imagine the squares inside: how many in each row, and how many rows?' : H.timesHint(h, c),
+        explain:`The top is ${c} ${u.many}, so ${c} squares fit in each row. The side is ${h} ${u.many}, so there are ${h} rows. ` + H.timesExplain(h, c)};
       const unit = H.unitStep('area', u, c * h);
       if (lv === 1) return [
-        {type:'build', figure:pf, q:`Each square is 1 ${u.ab} on each side. How many fit inside the ${thing}? Let's mark it out! ✏️`, button:'Mark it ✏️',
-          reveal:[{svg:H.ticks(pf, ['bottom']), note:`The top and bottom are ${c} ${u.ab}, so <b>${c} squares</b> fit along them.`},
-            {svg:H.ticks(pf, ['bottom', 'left']), note:`The sides are ${h} ${u.ab}, so <b>${rowsWord(h)}</b> fit going up.`},
-            {svg:H.ticks(pf, ['bottom', 'left', 'cols', 'rows']), note:`Now we can see the squares: ${rowsWord(h)} of ${c}!`}]},
-        {type:'number', figure:g, q:'How many squares fit in <b>each row</b>?', answer:c, hint:`The top side is ${c} ${u.ab} long, and each square is 1 ${u.ab}.`, hint2:'I numbered one row for you! 👀', count:{how:'row', piece:'all'}},
-        {type:'number', figure:g, q:'How many <b>rows</b>?', answer:h, hint:`The side is ${h} ${u.ab} tall.`, hint2:'I numbered the rows for you! 👀', count:{how:'col', piece:'all'}},
+        {type:'number', figure:pf, q:`The ${thing} is ${c} ${u.many} across the top. Each square is 1 ${u.one} wide. How many squares fit along the top?`, answer:c,
+          hint:`Each ${u.one} along the top fits one square.`, wrong:H.wrong(c, [[h, 'length-width', `That's the side going up. Look at the TOP: ${c} ${u.many}.`]]),
+          yes:`${c} ${u.many} across, so ${c} squares fit in each row.`, explain:`Each square is 1 ${u.one} wide, and the top is ${c} ${u.many} long, so <b>${c}</b> squares fit along it.`},
+        {type:'number', figure:pf, show:{extra:H.ticks(pf, ['bottom', 'cols'])}, q:`The side is ${h} ${u.many} tall. How many <b>rows</b> of squares fit going up?`, answer:h,
+          hint:`Each ${u.one} up the side fits one row.`, wrong:H.wrong(h, [[c, 'length-width', `That's the top. Look at the SIDE going up: ${h} ${u.many}.`]]), yes:`${h} ${u.many} tall, so ${rowsWord(h)}.`,
+          explain:`Each row is 1 ${u.one} tall, and the side is ${h} ${u.many}, so <b>${h}</b> rows fit.`},
+        {type:'tile', figure:g, show:{extra:H.ticks(pf, ['bottom', 'left'])}, rows:true, q:'Now cover the inside! Tap each square in the top row to count it. 👆',
+          done:`Every square is covered: ${Array(h).fill(c).join(' + ')}. No gaps, no overlaps!`},
         Object.assign(total, {figure:g}), unit];
       if (lv === 2) return [H.choice(r, `To find the <b>area</b> of the ${thing}, what do we do with the sides?`, 'Multiply: rows × squares in each row',
         [['Add all 4 sides', 'perimeter-for-area', 'Adding all 4 sides walks around the edge. That\'s perimeter!'], ['Add the 2 sides', 'added-for-area', 'Adding sides doesn\'t count the squares inside.']],
-        {figure:pf, hint:`Picture the squares inside: ${c} in a row, ${h} rows.`}), total, unit];
+        {figure:pf, hint:`Picture the squares inside: ${c} in a row, ${h} rows.`, explain:'Area counts the squares inside. Every row has the same number of squares, so we multiply: rows × squares in each row.'}), total, unit];
       return [total, unit];
     }},
 
@@ -263,16 +271,16 @@ registerPack({
       const sh = r.pick(SHAPES), plane = sh.k === 'poly' || sh.k === 'curve', poly = sh.k === 'poly';
       const planeQ = {type:'choice', pic:svg(sh.s), q:'Is this a <b>plane figure</b>? (flat and closed)', options:['Yes', 'No'], answer:plane ? 'Yes' : 'No',
         wrong:plane ? {No:{tag:poly ? 'polygon-not-plane' : 'vocab', say:'It is flat and closed, with no gaps, so it IS a plane figure.'}} : {Yes:{tag:sh.k === 'open' ? 'open-shape' : 'solid-shape', say:sh.k === 'open' ? 'Look for a gap. A plane figure must be closed all the way around.' : 'A plane figure is flat, like a drawing. Could you hold this one like a box or a can?'}},
-        hint:'Plane figure: flat and closed (no gaps).', yes:WHY[sh.k]};
+        hint:'Plane figure: flat and closed (no gaps).', yes:WHY[sh.k], explain:WHY[sh.k]};
       const polyQ = {type:'choice', pic:svg(sh.s), q:'Is it a <b>polygon</b>? (only straight sides)', options:['Yes', 'No'], answer:poly ? 'Yes' : 'No',
         wrong:poly ? {No:{tag:'polygon-not-plane', say:'Check each side: are they all straight? It is closed and flat too.'}} : {Yes:{tag:sh.k === 'curve' ? 'polygon-curve' : sh.k === 'open' ? 'open-shape' : 'solid-shape', say:sh.k === 'curve' ? 'A polygon has only STRAIGHT sides. Is any side curvy?' : 'A polygon must be a plane figure first: flat and closed.'}},
-        hint:'Polygon: a plane figure with only straight sides.', yes:WHY[sh.k]};
-      if (lv === 1) return r.chance(.25) ? [H.choice(r, 'Fill in the blank: every polygon is also a …', 'plane figure', [['circle', 'polygon-not-plane', 'Polygons have straight sides, so they are not circles. But they ARE flat and closed.'], 'cube'], {hint:'A polygon is flat and closed, with straight sides.'})] : [planeQ, polyQ];
+        hint:'Polygon: a plane figure with only straight sides.', yes:WHY[sh.k], explain:WHY[sh.k]};
+      if (lv === 1) return r.chance(.25) ? [H.choice(r, 'Fill in the blank: every polygon is also a …', 'plane figure', [['circle', 'polygon-not-plane', 'Polygons have straight sides, so they are not circles. But they ARE flat and closed.'], 'cube'], {hint:'A polygon is flat and closed, with straight sides.', explain:'A polygon is flat and closed, so it is always a <b>plane figure</b> too. It just also has only straight sides.'})] : [planeQ, polyQ];
       if (lv === 2) return [{type:'choice', pic:svg(sh.s), q:'Which is true about this shape?', options:['A polygon (and a plane figure)', 'A plane figure, but NOT a polygon', 'Not a plane figure at all'],
         answer:poly ? 'A polygon (and a plane figure)' : plane ? 'A plane figure, but NOT a polygon' : 'Not a plane figure at all', keepOrder:true,
         wrong:Object.assign({}, poly ? {} : {'A polygon (and a plane figure)':{tag:plane ? 'polygon-curve' : sh.k === 'open' ? 'open-shape' : 'solid-shape', say:plane ? 'A polygon has only straight sides. Look for a curve.' : 'Is it flat AND closed?'}},
           plane ? {'Not a plane figure at all':{tag:poly ? 'polygon-not-plane' : 'vocab', say:'It is flat and closed, so it is a plane figure.'}} : {}, poly ? {'A plane figure, but NOT a polygon':{tag:'polygon-not-plane', say:'Are all the sides straight? Then it is a polygon!'}} : {}),
-        hint:'Ask 2 questions: Is it flat and closed? Are all sides straight?', yes:WHY[sh.k]}];
+        hint:'Ask 2 questions: Is it flat and closed? Are all sides straight?', yes:WHY[sh.k], explain:WHY[sh.k]}];
       /* level 3: pick the one that fits, from three pictures */
       const want = r.pick(['poly', 'curve', 'notplane']);
       const pool = k => SHAPES.filter(s => k === 'notplane' ? s.k === 'open' || s.k === 'solid' : s.k === k);
@@ -284,7 +292,8 @@ registerPack({
         wrong:Object.fromEntries(letters.filter(l => l !== right).map(l => { const k = kinds[letters.indexOf(l)];
           return [l, {tag:want === 'poly' ? (k === 'curve' ? 'polygon-curve' : k === 'notplane' ? 'open-shape' : 'vocab') : want === 'curve' ? (k === 'poly' ? 'polygon-not-plane' : 'open-shape') : (k === 'poly' ? 'polygon-not-plane' : 'vocab'),
             say:{poly:'Flat and closed, but it ' + (k === 'curve' ? 'has a curvy side.' : 'is not a plane figure.'), curve:k === 'poly' ? 'All its sides are straight, so it IS a polygon.' : 'It isn\'t flat and closed.', notplane:'It is flat and closed, so it IS a plane figure.'}[want]}]; })),
-        hint:'Check each shape: Is it flat and closed? Are all its sides straight?'}];
+        hint:'Check each shape: Is it flat and closed? Are all its sides straight?',
+        explain:letters.map((l, i) => `${l}: ${WHY[kinds[i] === 'notplane' ? picks[i].k : kinds[i]].replace(/<[^>]+>/g, '')}`).join('<br>') + `<br>So the answer is <b>${right}</b>.`}];
     }},
 
   /* 7. Adding accurately (the sums that show up in perimeter and area) */
@@ -292,17 +301,17 @@ registerPack({
     gen(r, lv) {
       const kind = lv === 3 ? r.pick(['2d2d', 'four', '2d1d']) : lv === 2 ? r.pick(['1d1d', '2d1d', '2d2d']) : r.pick(['1d1d', '2d1d']);
       if (kind === 'four') { const a = r.int(3, 12), b = r.int(3, 12), s = [a, b, a, b], P = 2 * a + 2 * b;
-        return [{type:'number', q:`Add all 4 sides: ${s.join(' + ')} = ?`, answer:P, text:'Tip: find the doubles first!', hint:`Pair the doubles: ${a} + ${a}, and ${b} + ${b}. Then add those.`,
+        return [{type:'number', q:`Add all 4 sides: ${s.join(' + ')} = ?`, answer:P, text:'Tip: find the doubles first!', hint:`Pair the doubles: ${a} + ${a}, and ${b} + ${b}. Then add those.`, explain:H.perimExplain(a, b),
           help:[N2(`${a} + ${a} = ?`, 2 * a, `${a} + ${a} is a double.`), N2(`${b} + ${b} = ?`, 2 * b, `${b} + ${b} is a double.`), N2(`${2 * a} + ${2 * b} = ?`, P, H.addHint(2 * a, 2 * b))], after:{q:`So ${s.join(' + ')} = ?`, text:''},
           wrong:H.wrong(P, [[a + b, 'missed-side', 'That\'s only 2 of the numbers. Add all 4!'], [2 * a + b, 'missed-side', 'That\'s 3 of the numbers. Add all 4!'], [a + 2 * b, 'missed-side', 'That\'s 3 of the numbers. Add all 4!'], [P - 10, 'regroup', 'Check your tens. Did the ones make a new ten?'], [P + 1, 'add-slip', 'So close!'], [P - 1, 'add-slip', 'So close!']])}]; }
       let a, b;
       if (kind === '1d1d') { a = r.int(5, 9); b = r.int(11 - a, 9); }
-      else if (kind === '2d1d') { a = r.int(11, 39); if (a % 10 === 0) a++; b = r.int(Math.max(2, 11 - a % 10), 9); }
+      else if (kind === '2d1d') { a = 10 * r.int(1, 3) + r.int(2, 9); b = r.int(11 - a % 10, 9); }
       else { a = r.int(12, 29); b = r.int(11, 25); if (a % 10 === 0) a++; if (b % 10 === 0) b++; }
       const help = H.addHelp(a, b), A = a + b;
       const wrong = H.wrong(A, [[A - 10, 'regroup', 'Check your tens. When the ones make 10 or more, you get a new ten!'], [A + 10, 'regroup', 'Check your tens.'], [A + 1, 'add-slip', 'So close! Check it again.'], [A - 1, 'add-slip', 'So close! Check it again.']]);
-      if (lv === 1 && help) return [...help.map(s => Object.assign({}, s, {q:'Let\'s use a trick! ' + s.q})), {type:'number', q:`So ${a} + ${b} = ?`, answer:A, hint:'Use the answer you just found.', wrong}];
-      return [{type:'number', q:`${a} + ${b} = ?`, answer:A, hint:H.addHint(a, b), help:help || undefined, after:help ? {q:`So ${a} + ${b} = ?`} : undefined, wrong}];
+      if (lv === 1 && help) return [...help.map(s => Object.assign({}, s, {q:'Let\'s use a trick! ' + s.q})), {type:'number', q:`So ${a} + ${b} = ?`, answer:A, hint:'Use the answer you just found.', wrong, explain:H.addExplain(a, b)}];
+      return [{type:'number', q:`${a} + ${b} = ?`, answer:A, hint:H.addHint(a, b), help:help || undefined, after:help ? {q:`So ${a} + ${b} = ?`} : undefined, wrong, explain:H.addExplain(a, b)}];
     }},
 
   /* 8. Which number sentence? (the test's favourite question) */
@@ -312,12 +321,13 @@ registerPack({
       const f = H.plain(c, h, {top:`${c} ${u.ab}`, left:`${h} ${u.ab}`, fill:'#fbcfe8'});
       const A = `${c} × ${h}`, Pp = r.chance(.5) ? `${c} + ${h} + ${c} + ${h}` : `(2 × ${c}) + (2 × ${h})`, two = `${c} + ${h}`, three = `${c} + ${h} + ${c}`;
       const q = kind === 'area'
-        ? H.choice(r, 'Which number sentence finds the <b>area</b>?', A, [[Pp, 'perimeter-for-area', 'That adds all the sides: the perimeter. Area counts the squares inside.'], [two, 'added-for-area', 'Area isn\'t adding the sides.'], ...(lv > 1 ? [[`${c} × ${h} × 2`, 'times-slip', 'Area is just rows × squares in each row, once.']] : [])], {figure:f, hint:'Area: rows × squares in each row.'})
-        : H.choice(r, 'Which number sentence finds the <b>perimeter</b>?', Pp, [[A, 'area-for-perimeter', 'Multiplying finds the area. Perimeter adds every side.'], [two, 'two-sides-only', 'Only 2 of the 4 sides!'], ...(lv > 1 ? [[three, 'missed-side', 'That\'s 3 sides. A rectangle has 4.']] : [])], {figure:f, hint:'Perimeter: add every side. A rectangle has 4.'});
+        ? H.choice(r, 'Which number sentence finds the <b>area</b>?', A, [[Pp, 'perimeter-for-area', 'That adds all the sides: the perimeter. Area counts the squares inside.'], [two, 'added-for-area', 'Area isn\'t adding the sides.'], ...(lv > 1 ? [[`${c} × ${h} × 2`, 'times-slip', 'Area is just rows × squares in each row, once.']] : [])], {figure:f, hint:'Area: rows × squares in each row.', explain:`Area counts the squares inside: ${h} rows with ${c} in each row, so it's <b>${A}</b>. Adding the sides would walk around the edge instead.`})
+        : H.choice(r, 'Which number sentence finds the <b>perimeter</b>?', Pp, [[A, 'area-for-perimeter', 'Multiplying finds the area. Perimeter adds every side.'], [two, 'two-sides-only', 'Only 2 of the 4 sides!'], ...(lv > 1 ? [[three, 'missed-side', 'That\'s 3 sides. A rectangle has 4.']] : [])], {figure:f, hint:'Perimeter: add every side. A rectangle has 4.', explain:`Perimeter adds all 4 sides: ${c}, ${h}, ${c} and ${h}. So it's <b>${Pp}</b>. Multiplying would count the squares inside instead.`});
       if (lv === 1) return [q];
       return [q, {type:'number', figure:f, q:`Now work it out: ${kind === 'area' ? A : Pp} = ?`, answer:kind === 'area' ? c * h : 2 * c + 2 * h,
         hint:kind === 'area' ? H.timesHint(h, c) : `Doubles: ${c} + ${c}, and ${h} + ${h}.`, wrong:kind === 'area' ? areaWrong(c, h) : perimWrong(c, h),
-        help:kind === 'area' ? H.multHelp(h, c, H.grid(c, h, {top:`${c} ${u.ab}`, left:`${h} ${u.ab}`})) : undefined, after:kind === 'area' ? {q:`So ${A} = ?`} : undefined}];
+        help:kind === 'area' ? H.multHelp(h, c, H.grid(c, h, {top:`${c} ${u.ab}`, left:`${h} ${u.ab}`})) : undefined, after:kind === 'area' ? {q:`So ${A} = ?`} : undefined,
+        explain:kind === 'area' ? H.timesExplain(h, c) : H.perimExplain(c, h)}];
     }},
 
   /* 9. Spot the mistake (explaining why a wrong answer is wrong) */
@@ -336,10 +346,15 @@ registerPack({
       const diag = {type:'choice', figure:f, q:story + ' What happened?', options:r.shuffle([right, ...opts]), answer:right,
         wrong:Object.fromEntries(opts.map(o => [o, {tag:kind === 'perim' ? 'perimeter-for-area' : kind === 'area' ? 'area-for-perimeter' : kind === 'two' ? 'missed-side' : kind === 'unit' ? 'unit-area' : 'vocab',
           say:'Look again. Did they want area or perimeter? Did ' + name + ' add or multiply? Check the unit too.'}])),
-        hint:'First: is the question about area or perimeter? Then: did they do the right thing for it?'};
+        hint:'First: is the question about area or perimeter? Then: did they do the right thing for it?',
+        explain:{perim:`${name} wanted the AREA but added all the sides. Adding the sides is the perimeter. Area multiplies: ${c} × ${h}.`,
+          area:`${name} wanted the PERIMETER but multiplied. Multiplying finds the area. Perimeter adds all 4 sides: ${c} + ${h} + ${c} + ${h}.`,
+          two:`A rectangle has 4 sides, but ${name} only added 2 of them. The other two sides match these.`,
+          unit:`${name} multiplied correctly, but area is counted in SQUARE units: ${u.sq}, not ${u.many}.`,
+          ok:`${name} wanted the area, multiplied ${c} × ${h}, and used square units. That's all right!`}[kind]};
       if (!fix) return [diag];
       return [diag, {type:'number', figure:f, q:`What should the ${fix} really be?`, answer:ans, hint:fix === 'area' ? 'Area: rows × squares in each row.' : 'Perimeter: add all 4 sides.',
-        wrong:fix === 'area' ? areaWrong(c, h) : perimWrong(c, h), yes:`The ${fix} is ${ans} ${fix === 'area' ? u.sq : u.many}.`}];
+        wrong:fix === 'area' ? areaWrong(c, h) : perimWrong(c, h), yes:`The ${fix} is ${ans} ${fix === 'area' ? u.sq : u.many}.`, explain:fix === 'area' ? H.areaExplain(h, c) : H.perimExplain(c, h)}];
     }},
 
   /* 10. Perimeter of any polygon (walk every side) */
@@ -351,18 +366,19 @@ registerPack({
       else if (kind === 'pent') { pts = [-90, -18, 54, 126, 198].map(d => [Math.round(100 + 90 * Math.cos(d * Math.PI / 180)), Math.round(100 + 90 * Math.sin(d * Math.PI / 180))]); const a = r.int(2, 9); s = r.chance(.6) ? Array(5).fill(a) : Array.from({length:5}, () => r.int(2, 9)); mid = [100, 108]; }
       else if (kind === 'hex') { pts = [[60, 0], [180, 0], [240, 100], [180, 200], [60, 200], [0, 100]]; const a = r.int(2, 8); s = Array(6).fill(a); mid = [120, 100]; }
       else if (kind === 'trap') { pts = [[60, 0], [180, 0], [240, 80], [0, 80]]; const t = r.int(3, 8), leg = r.int(3, 7); s = [t, leg, t + r.int(3, 8), leg]; mid = [120, 40]; }
-      else { const A = r.int(6, 10), B = r.int(2, 4), C = r.int(3, A - 2), D = r.int(2, 5), U = 24; /* L: top A, right B, inner C, inner D, bottom A-C, left B+D */
+      else { const A = r.int(7, 10), B = r.int(2, 4), C = r.int(3, A - 3), D = r.int(3, 5), U = 24;   /* corner sides ≥ 3 so their labels don't touch */ /* L: top A, right B, inner C, inner D, bottom A-C, left B+D */
         pts = [[0, 0], [A * U, 0], [A * U, B * U], [(A - C) * U, B * U], [(A - C) * U, (B + D) * U], [0, (B + D) * U]]; s = [A, B, C, D, A - C, B + D]; mid = [(A - C) * U / 2, (B + D) * U / 2 + 10]; }
-      const T = s.map(x => `${x} ${u.ab}`), p = H.poly(pts, T, mid, r.pick(['#fde68a', '#bbf7d0', '#bfdbfe', '#fbcfe8'])), P = s.reduce((a, b) => a + b, 0);
+      const T = s.map(x => `${x} ${u.ab}`), p = H.poly(pts, T, mid, r.pick(['#fde68a', '#bbf7d0', '#bfdbfe', '#fbcfe8']), kind === 'ell' ? [.5, .5, .3, .7] : []), P = s.reduce((a, b) => a + b, 0);
       const count = {type:'number', figure:p.figure, q:'How many <b>sides</b> does this shape have?', answer:s.length, hint:'Put your finger on a corner and walk around, counting each straight side.',
-        hint2:kind === 'ell' ? 'Look in the corner: 2 sides are tucked in there!' : 'Count slowly, one side at a time.'};
+        hint2:kind === 'ell' ? 'Look in the corner: 2 sides are tucked in there!' : 'Count slowly, one side at a time.', explain:`Walk around and count each straight side: ${s.map((_, i) => i + 1).join(', ')}. It has <b>${s.length}</b> sides.`};
+      const trace = {type:'trace', figure:p.figure, values:s, q:'Walk all the way around the shape: tap <b>every side</b> as you go. 🚶', text:kind === 'ell' ? 'Look closely at the corner!' : '', done:`You walked every side: ${s.join(' + ')}.`};
       const wrong = H.wrong(P, [...s.map(x => [P - x, 'missed-side', 'You left out a side! Count the sides, then add every one.']), [P + 1, 'add-slip', 'So close! Check your adding.'], [P - 1, 'add-slip', 'So close! Check your adding.'], [P - 10, 'regroup', 'Check your tens.']]);
       const walkSteps = () => { let run = s[0]; const out = [];
         for (let i = 1; i < s.length; i++) { const prev = run; run += s[i];
           out.push({type:'number', figure:p.figure, show:{labels:p.walk([...Array(i + 1).keys()], `${prev} + ${s[i]}`)}, q:i === 1 ? `Walk around! 🚶 ${prev} + ${s[i]} = ?` : `${prev} so far. Add the next side: ${prev} + ${s[i]} = ?`, answer:run, hint:H.addHint(prev, s[i])}); }
         return out; };
-      if (lv === 1) return [count, ...walkSteps(), Object.assign(H.unitStep('perimeter', u, P), {figure:p.figure, show:{labels:p.walk([...Array(s.length).keys()], P)}})];
-      const total = {type:'number', figure:p.figure, q:'What is the <b>perimeter</b>?', answer:P, wrong, hint:'Add every side. Tick each one off as you go.', help:walkSteps(), after:{q:'So all the sides together make ?'}};
+      if (lv === 1) return [trace, Object.assign({}, count, {q:'How many <b>sides</b> did you walk?'}), ...walkSteps(), Object.assign(H.unitStep('perimeter', u, P), {figure:p.figure, show:{labels:p.walk([...Array(s.length).keys()], P)}})];
+      const total = {type:'number', figure:p.figure, q:'What is the <b>perimeter</b>?', answer:P, wrong, hint:'Add every side. Tick each one off as you go.', help:walkSteps(), after:{q:'So all the sides together make ?'}, explain:H.sumExplain(s)};
       return lv === 2 ? [count, total] : [total, H.unitStep('perimeter', u, P)];
     }},
 
@@ -373,8 +389,9 @@ registerPack({
       const others = r.shuffle(WORDS.map(x => x[0]).filter(x => x !== w && x !== partner)).slice(0, lv === 1 ? 1 : 2);
       const opts = r.shuffle([w, partner, ...others]);
       const wrong = {[partner]:{tag:pairTag(w), say:`${partner[0].toUpperCase() + partner.slice(1)} is a different word: ${WORDS.find(x => x[0] === partner)[1]}.`}};
-      if (lv === 3) return [{type:'choice', q:`Which word fits? "${sentence.replace('___', '_____')}"`, options:opts, answer:w, wrong, hint:'Read the sentence with each word in the blank. Which one makes sense?'}];
-      return [{type:'choice', q:`Which word means: <b>${def}</b>?`, options:opts, answer:w, wrong, hint:'Picture each word. Which picture matches the meaning?'}];
+      const explain = `<b>${w}</b> means ${def}. (${partner[0].toUpperCase() + partner.slice(1)} means ${WORDS.find(x => x[0] === partner)[1]}.)`;
+      if (lv === 3) return [{type:'choice', q:`Which word fits? "${sentence.replace('___', '_____')}"`, options:opts, answer:w, wrong, hint:'Read the sentence with each word in the blank. Which one makes sense?', explain}];
+      return [{type:'choice', q:`Which word means: <b>${def}</b>?`, options:opts, answer:w, wrong, hint:'Picture each word. Which picture matches the meaning?', explain}];
     }},
 
   /* 12. Find a missing side */
@@ -384,14 +401,16 @@ registerPack({
       if (lv < 3 || r.chance(.5)) { /* triangle or quadrilateral with a perimeter */
         const a = r.int(3, 9), b = r.int(3, 9), m = r.int(2, 9), P = a + b + m, pts = [[0, 0], [160, 120], [0, 120]];
         const p = H.poly(pts, [`${a} ${u.ab}`, `${b} ${u.ab}`, `? ${u.ab}`], [48, 82], '#bbf7d0');
-        const steps = [{type:'number', figure:p.figure, q:`The perimeter of this triangle is <b>${P} ${u.ab}</b>. First add the sides we know: ${a} + ${b} = ?`, answer:a + b, hint:H.addHint(a, b)},
-          {type:'number', figure:p.figure, q:`The sides we know make ${a + b}. How many more to get to ${P}? (${a + b} + ? = ${P})`, answer:m, hint:`Count up from ${a + b} to ${P} on your fingers.`, wrong:H.wrong(m, [[P + a + b, 'missed-side', 'We already know the total! Count UP from the sides we know to the perimeter.']]),
-            yes:`Check: ${a} + ${b} + ${m} = ${P}. ✅`}];
-        return lv === 1 ? steps : [{type:'number', figure:p.figure, q:`The perimeter is <b>${P} ${u.ab}</b>. What is the missing side?`, answer:m, hint:'Add the sides you know, then count up to the perimeter.', help:steps, after:{q:'So the missing side is ?'}}];
+        const steps = [{type:'number', figure:p.figure, q:`The perimeter of this triangle is <b>${P} ${u.many}</b>. First add the sides we know: ${a} + ${b} = ?`, answer:a + b, hint:H.addHint(a, b)},
+          {type:'number', figure:p.figure, q:`The sides we know make ${a + b}. How many more to get to ${P}? (${a + b} + ? = ${P})`, answer:m, hint:`Count up from ${a + b} to ${P} on your fingers.`, wrong:H.wrong(m, [[P + a + b, 'missed-side', 'We already know the total! Count UP from the sides we know to the perimeter.'], [m + 1, 'add-slip', 'So close! Count up again carefully.'], [m - 1, 'add-slip', 'So close! Count up again carefully.']]),
+            yes:`Check: ${a} + ${b} + ${m} = ${P}. ✅`, explain:`Count up from ${a + b} to ${P}: ${Array.from({length:m}, (_, i) => a + b + i + 1).join(', ')}. That's ${m} more, so the missing side is <b>${m}</b>.`}];
+        return lv === 1 ? steps : [{type:'number', figure:p.figure, q:`The perimeter is <b>${P} ${u.many}</b>. What is the missing side?`, answer:m, hint:'Add the sides you know, then count up to the perimeter.', help:steps, after:{q:'So the missing side is ?'},
+          explain:`The sides we know: ${a} + ${b} = ${a + b}. From ${a + b} up to ${P} is <b>${m}</b>.`, wrong:H.wrong(m, [[P - a, 'missed-side', 'Take away BOTH sides you know, not just one.'], [P - b, 'missed-side', 'Take away BOTH sides you know, not just one.'], [a + b, 'missed-side', 'That\'s the two sides we know added. How many MORE to reach the perimeter?']])}];
       }
       const c = r.int(2, 9), h = r.int(2, 5), A = c * h, f = H.plain(c, h, {top:`? ${u.ab}`, left:`${h} ${u.ab}`, fill:'#bfdbfe'});
       return [{type:'number', figure:f, q:`The area is <b>${A} ${u.sq}</b>. There are ${rowsWord(h)}. How many squares in each row? (${h} × ? = ${A})`, answer:c,
-        hint:`Count by ${h}s until you reach ${A}. How many counts did it take?`, wrong:H.wrong(c, [[A - h, 'added-for-area', 'Area isn\'t adding the sides. Which number times ' + h + ' makes ' + A + '?']]), yes:`Check: ${h} × ${c} = ${A}. ✅`}];
+        hint:`Each row has the same number of squares. Count by ${h}s until you reach ${A}. How many counts did it take?`, wrong:H.wrong(c, [[c + 1, 'times-slip', `Check: ${h} rows of ${c + 1} would be ${h * (c + 1)}. Too many!`], [c - 1, 'times-slip', `Check: ${h} rows of ${c - 1} would be only ${h * (c - 1)}.`], [A - h, 'times-slip', `Which number of squares in a row, times ${h} rows, makes ${A}?`]]),
+        yes:`Check: ${h} × ${c} = ${A}. ✅`, explain:`Count by ${h}s: ${Array.from({length:c}, (_, i) => h * (i + 1)).join(', ')}. That's ${c} counts, so each row has <b>${c}</b>.`}];
     }},
 
   /* 13. Area of an L shape: decompose into two rectangles */
@@ -403,15 +422,31 @@ registerPack({
         outline:`M0 0H${W}V${B * Us}H${C * Us}V${Hh}H0Z`,
         labels:`<text class="lb" x="${W / 2}" y="-14">${A} ${u.ab}</text><text class="lb" x="${W + 12}" y="${B * Us / 2 + 6}" style="text-anchor:start">${B} ${u.ab}</text><text class="lb" x="${C * Us / 2}" y="${Hh + 30}">${C} ${u.ab}</text><text class="lb" x="-12" y="${Hh / 2 + 6}" style="text-anchor:end">${B + D} ${u.ab}</text>`
           + `<text class="lt" x="${W / 2}" y="${B * Us / 2 + 10}">A</text><text class="lt" x="${C * Us / 2}" y="${B * Us + D * Us / 2 + 10}">B</text>`};
-      const a1 = A * B, a2 = C * D, tot = a1 + a2;
+      const a1 = A * B, a2 = C * D, tot = a1 + a2, R2 = A - C;
+      f.pieces.V1 = {x:0, y:0, w:C, h:B + D, color:'blue', label:'A'}; f.pieces.V2 = {x:C, y:0, w:R2, h:B, color:'orange', label:'B'};
+      const base = f.labels.replace(/<text class="lt"[^>]*>[AB]<\/text>/g, ''), lt = (x, y, t) => `<text class="lt" x="${x}" y="${y}">${t}</text>`;
+      const vLabels = base + lt(C * Us / 2, Hh / 2 + 10, 'A') + lt(C * Us + R2 * Us / 2, B * Us / 2 + 10, 'B');
       const per = 2 * A + 2 * (B + D);
       const wrong = H.wrong(tot, [[per, 'perimeter-for-area', 'That\'s the distance around the edge (perimeter). Area counts the squares inside.'], [A * (B + D), 'times-slip', 'That treats it like one big rectangle, but a corner is missing! Split it into 2 rectangles.'], [A + B + C + (B + D) + (A - C) + D, 'added-for-area', 'Adding the sides walks around the edge. Area counts the squares.']]);
-      const pa = {type:'number', figure:f, show:{pieces:['P', 'Q'], focus:'P'}, q:`{P}: ${A} × ${B} = ?`, answer:a1, hint:H.timesHint(B, A), hint2:'Count the blue squares. I numbered them! 👀', count:{how:'piece', piece:'P'}, log:`A: ${a1}`};
-      const pb = {type:'number', figure:f, show:{pieces:['P', 'Q'], focus:'Q'}, q:`{Q}: ${C} × ${D} = ?`, answer:a2, hint:H.timesHint(D, C), hint2:'Count the orange squares. I numbered them! 👀', count:{how:'piece', piece:'Q'}};
-      const sum = {type:'number', figure:f, show:{pieces:['P', 'Q']}, q:`Total area: ${a1} + ${a2} = ?`, answer:tot, hint:H.addHint(a1, a2), help:H.addHelp(a1, a2) || undefined, after:{q:`So ${a1} + ${a2} = ?`}};
-      if (lv === 1) return [H.choice(r, 'How can we find the area of this L shape?', 'Split it into 2 rectangles, find each area, then add',
-        [['Add up all the sides', 'added-for-area', 'Adding the sides is the perimeter.'], ['Multiply the two longest sides', 'times-slip', 'That would count squares that aren\'t there (the missing corner)!']], {figure:f, show:{pieces:['P', 'Q']}}), pa, pb, sum, H.unitStep('area', u, tot)];
-      const total = {type:'number', figure:f, q:'What is the <b>area</b> of the whole shape?', answer:tot, wrong, hint:'Split it into rectangles A and B. Find each area, then add.', help:[pa, pb, sum], after:{q:'So A + B = ?'}};
+      const pa = {type:'number', figure:f, show:{pieces:['P', 'Q'], focus:'P'}, q:`{P}: ${B} rows of ${A}. ${B} × ${A} = ?`, answer:a1, hint:H.timesHint(B, A), hint2:'Count the blue squares. I numbered them! 👀', count:{how:'piece', piece:'P'}, explain:H.timesExplain(B, A)};
+      const pb = {type:'number', figure:f, show:{pieces:['P', 'Q'], focus:'Q'}, q:`{Q}: ${D} rows of ${C}. ${D} × ${C} = ?`, answer:a2, hint:H.timesHint(D, C), hint2:'Count the orange squares. I numbered them! 👀', count:{how:'piece', piece:'Q'}, explain:H.timesExplain(D, C)};
+      const sum = {type:'number', figure:f, show:{pieces:['P', 'Q']}, q:`Total area: ${a1} + ${a2} = ?`, answer:tot, hint:H.addHint(a1, a2), help:H.addHelp(a1, a2) || undefined, after:{q:`So ${a1} + ${a2} = ?`}, explain:H.addExplain(a1, a2)};
+      if (lv === 1) {
+        const va = {type:'number', show:{pieces:['V2'], labels:vLabels}, q:`How wide is {V2}? The whole top is ${A}, and {V1} uses ${C} of it: ${A} − ${C} = ?`, answer:R2, hint:`Count up from ${C} to ${A}.`, explain:`From ${C} up to ${A} is <b>${R2}</b>.`};
+        const v1 = {type:'number', show:{pieces:['V1', 'V2'], focus:'V1', labels:vLabels}, q:`{V1}: ${B + D} rows of ${C}. ${B + D} × ${C} = ?`, answer:C * (B + D), hint:H.timesHint(B + D, C), hint2:'Count the blue squares. I numbered them! 👀', count:{how:'piece', piece:'V1'}, explain:H.timesExplain(B + D, C)};
+        const v2 = {type:'number', show:{pieces:['V1', 'V2'], focus:'V2', labels:vLabels}, q:`{V2}: ${B} rows of ${R2}. ${B} × ${R2} = ?`, answer:B * R2, hint:H.timesHint(B, R2), hint2:'Count the orange squares. I numbered them! 👀', count:{how:'piece', piece:'V2'}, explain:H.timesExplain(B, R2)};
+        const vs = {type:'number', show:{pieces:['V1', 'V2'], labels:vLabels}, q:`Total area: ${C * (B + D)} + ${B * R2} = ?`, answer:tot, hint:H.addHint(C * (B + D), B * R2), help:H.addHelp(C * (B + D), B * R2) || undefined, after:{q:`So ${C * (B + D)} + ${B * R2} = ?`}, explain:H.addExplain(C * (B + D), B * R2)};
+        const hLabels = base + lt(W / 2, B * Us / 2 + 10, 'A') + lt(C * Us / 2, B * Us + D * Us / 2 + 10, 'B');
+        const fc = Object.assign({}, f, {labels:base, cuts:{
+          h:{label:'Cut across ✂️', line:`x1="-12" y1="${B * Us}" x2="${C * Us + 12}" y2="${B * Us}"`, done:`x1="0" y1="${B * Us}" x2="${C * Us}" y2="${B * Us}"`, show:{pieces:['P', 'Q'], labels:hLabels}, said:'Two rectangles: A on top and B below! ✂️',
+            steps:[Object.assign({}, pa, {show:{pieces:['P', 'Q'], focus:'P', labels:hLabels}}), Object.assign({}, pb, {show:{pieces:['P', 'Q'], focus:'Q', labels:hLabels}}), Object.assign({}, sum, {show:{pieces:['P', 'Q'], labels:hLabels}})]},
+          v:{label:'Cut up and down ✂️', line:`x1="${C * Us}" y1="-12" x2="${C * Us}" y2="${B * Us + 12}"`, done:`x1="${C * Us}" y1="0" x2="${C * Us}" y2="${B * Us}"`, show:{pieces:['V1', 'V2'], labels:vLabels}, said:'Two rectangles: A on the left and B on the right! ✂️',
+            steps:[va, v1, v2, vs]}}});
+        return [{type:'cut', figure:fc, q:'This L shape isn\'t a rectangle, so we can\'t just multiply. <b>Cut it into 2 rectangles!</b> ✂️ Tap a dashed line.', text:'Either way works.', cuts:['h', 'v']},
+          Object.assign(H.unitStep('area', u, tot), {figure:fc})];
+      }
+      const total = {type:'number', figure:f, q:'What is the <b>area</b> of the whole shape?', answer:tot, wrong, hint:'Split it into rectangles A and B. Find each area, then add.', help:[pa, pb, sum], after:{q:'So A + B = ?'},
+        explain:`Split it into 2 rectangles. A: ${B} rows of ${A} = ${a1}. B: ${D} rows of ${C} = ${a2}. Together: ${a1} + ${a2} = <b>${tot}</b>.`};
       return lv === 2 ? [total, H.unitStep('area', u, tot)] : [Object.assign(total, {show:{pieces:[]}, figure:Object.assign({}, f, {labels:f.labels.replace(/<text class="lt"[^>]*>[AB]<\/text>/g, '')})}), H.unitStep('area', u, tot)];
     }},
 
@@ -420,9 +455,9 @@ registerPack({
     gen(r) {
       const u = r.pick(H.UNITS), c = r.int(3, 7), h = r.int(2, 4), g = H.grid(c, h, {top:`${c} ${u.ab}`, left:`${h} ${u.ab}`}), rows = Array.from({length:h}, (_, i) => 'r' + (i + 1));
       return [{type:'choice', figure:g, show:{pieces:rows}, q:`We counted the <b>squares inside</b>: ${c * h}. Is that ${c * h} ${u.many} or ${c * h} ${u.sq}?`, options:r.shuffle([`${c * h} ${u.many}`, `${c * h} ${u.sq}`]), answer:`${c * h} ${u.sq}`,
-          hint:'We counted squares, so the unit has the word "square" in it.', wrong:{[`${c * h} ${u.many}`]:{tag:'unit-area', say:`We counted SQUARES, so it's square ${u.many}.`}}},
+          hint:'We counted squares, so the unit has the word "square" in it.', wrong:{[`${c * h} ${u.many}`]:{tag:'unit-area', say:`We counted SQUARES, so it's square ${u.many}.`}}, explain:`We counted squares, so the answer is in square units: <b>${c * h} ${u.sq}</b>.`},
         {type:'choice', figure:g, q:`We walked around the <b>edge</b>: ${2 * c + 2 * h}. Is that ${2 * c + 2 * h} ${u.many} or ${2 * c + 2 * h} ${u.sq}?`, options:r.shuffle([`${2 * c + 2 * h} ${u.many}`, `${2 * c + 2 * h} ${u.sq}`]), answer:`${2 * c + 2 * h} ${u.many}`,
-          hint:'The edge is a line, not squares.', wrong:{[`${2 * c + 2 * h} ${u.sq}`]:{tag:'unit-perimeter', say:`The edge is a line, not squares, so it's just ${u.many}.`}}}];
+          hint:'The edge is a line, not squares.', wrong:{[`${2 * c + 2 * h} ${u.sq}`]:{tag:'unit-perimeter', say:`The edge is a line, not squares, so it's just ${u.many}.`}}, explain:`We measured a line around the edge, not squares, so it's <b>${2 * c + 2 * h} ${u.many}</b>.`}];
     }}
   ]
 });
